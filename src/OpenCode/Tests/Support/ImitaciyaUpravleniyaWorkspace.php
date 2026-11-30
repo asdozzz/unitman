@@ -8,6 +8,7 @@ use App\OpenCode\Business\Model\SessiyaOpenCode;
 use App\OpenCode\Business\Model\Workspace;
 use App\OpenCode\Business\Model\WorkspacePendingUpdate;
 use App\OpenCode\Business\Port\UmeetUpravlyatWorkspace;
+use App\OpenCode\Business\ReadModel\RezultatOperaciiWorkspace;
 use App\OpenCode\Business\ReadModel\RezultatProverkiIzmeneniyWorkspace;
 use App\OpenCode\Business\Workspace\Model\WorkspaceSession;
 
@@ -33,7 +34,8 @@ final class ImitaciyaUpravleniyaWorkspace implements UmeetUpravlyatWorkspace
 
     private ?\Throwable $oshibkaObnovleniya = null;
 
-    private ?string $rezultatOperacii = null;
+    /** @var RezultatOperaciiWorkspace|string|null */
+    private RezultatOperaciiWorkspace|string|null $rezultatOperacii = null;
 
     /**
      * Задаёт workflow id, который вернёт obnovit().
@@ -66,7 +68,10 @@ final class ImitaciyaUpravleniyaWorkspace implements UmeetUpravlyatWorkspace
      */
     private array $izmeneniya = [];
 
-    public function zadatRezultatOperacii(?string $result): void
+    /**
+     * Принимает как полный результат, так и устаревшую строку статуса.
+     */
+    public function zadatRezultatOperacii(RezultatOperaciiWorkspace|string|null $result): void
     {
         $this->rezultatOperacii = $result;
     }
@@ -114,9 +119,17 @@ final class ImitaciyaUpravleniyaWorkspace implements UmeetUpravlyatWorkspace
         return new RezultatProverkiIzmeneniyWorkspace($this->uspehProverki, $this->izmeneniya);
     }
 
-    public function poluchitRezultatOperacii(SessiyaOpenCode|WorkspaceSession $session): ?string
+    public function poluchitRezultatOperacii(SessiyaOpenCode|WorkspaceSession $session): ?RezultatOperaciiWorkspace
     {
-        return $this->rezultatOperacii;
+        if ($this->rezultatOperacii === null) {
+            return null;
+        }
+
+        if ($this->rezultatOperacii instanceof RezultatOperaciiWorkspace) {
+            return $this->rezultatOperacii;
+        }
+
+        return new RezultatOperaciiWorkspace($this->rezultatOperacii);
     }
 
     /**

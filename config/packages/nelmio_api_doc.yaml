@@ -988,6 +988,10 @@ nelmio_api_doc:
                         errorKey:
                             type: string
                             nullable: true
+                        errorMessage:
+                            type: string
+                            nullable: true
+                            description: 'Настоящий текст ошибки от раннера (без секретов)'
                         projects:
                             type: array
                             items:
@@ -1046,6 +1050,10 @@ nelmio_api_doc:
                         errorKey:
                             type: string
                             nullable: true
+                        errorMessage:
+                            type: string
+                            nullable: true
+                            description: 'Настоящий текст ошибки от раннера (без секретов)'
                         projects:
                             type: array
                             items:

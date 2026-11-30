@@ -29,6 +29,7 @@ final class SostoyanieWorkspaceReadModel
         public readonly bool $archived,
         public readonly ?string $archiveReason,
         public readonly ?string $errorKey,
+        public readonly ?string $errorMessage,
         public readonly array $projects,
         public readonly ?string $ideLink,
         public readonly bool $canAcceptMessages,
@@ -59,6 +60,7 @@ final class SostoyanieWorkspaceReadModel
             'archived' => $this->archived,
             'archiveReason' => $this->archiveReason,
             'errorKey' => $this->errorKey,
+            'errorMessage' => $this->errorMessage,
             'projects' => array_map(
                 static fn (ProektWorkspaceReadModel $project): array => $project->toArray(),
                 $this->projects,

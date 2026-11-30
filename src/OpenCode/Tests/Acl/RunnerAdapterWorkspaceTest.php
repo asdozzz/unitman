@@ -124,10 +124,14 @@ final class RunnerAdapterWorkspaceTest extends TestCase
         $adapter = new RunnerAdapter($runnerApi, $uuid);
         $adapter->ostanovit($session);
 
+        $rezultat = $adapter->poluchitRezultatOperacii($session);
+
+        self::assertNotNull($rezultat);
         self::assertSame(
             \App\OpenCode\Business\Port\UmeetUpravlyatWorkspace::RESULT_SUCCESS,
-            $adapter->poluchitRezultatOperacii($session),
+            $rezultat->status,
         );
+        self::assertNull($rezultat->errorMessage);
     }
 
     private function proekt(): ProektWorkspace

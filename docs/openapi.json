@@ -14152,6 +14152,13 @@
                             "null"
                         ]
                     },
+                    "errorMessage": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Настоящий текст ошибки от раннера (без секретов)"
+                    },
                     "projects": {
                         "type": "array",
                         "items": {
@@ -14258,6 +14265,13 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "errorMessage": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Настоящий текст ошибки от раннера (без секретов)"
                     },
                     "projects": {
                         "type": "array",

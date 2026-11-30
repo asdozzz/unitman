@@ -104,8 +104,16 @@ final class SozdatWorkspaceSessiiUseCase
         try {
             $this->workspaceManager->zapustit($workspace);
             $this->workspaces->update($workspace);
-        } catch (\Throwable) {
+        } catch (\DomainException) {
+            // Business-ошибка уже несёт ключ перевода; текста для показа нет.
             $workspace->otmetitOshibku('opencode.workspace.operation_failed', time());
+            $this->workspaces->update($workspace);
+        } catch (\Throwable $error) {
+            $workspace->otmetitOshibku(
+                'opencode.workspace.operation_failed',
+                time(),
+                $error->getMessage(),
+            );
             $this->workspaces->update($workspace);
         }
 

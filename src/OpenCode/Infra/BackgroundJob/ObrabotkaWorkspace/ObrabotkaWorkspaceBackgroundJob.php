@@ -11,6 +11,7 @@ use App\OpenCode\Business\Model\StatusWorkspace;
 use App\OpenCode\Business\Model\WorkspacePendingUpdate;
 use App\OpenCode\Business\Port\UmeetUpravlyatFaylamiWorkspace;
 use App\OpenCode\Business\Port\UmeetUpravlyatWorkspace;
+use App\OpenCode\Business\ReadModel\RezultatOperaciiWorkspace;
 use App\OpenCode\Business\Workspace\Model\WorkspaceSession;
 use App\OpenCode\Business\Workspace\Port\WorkspaceSessionRepository;
 use App\OpenCode\Business\Workspace\Utils\ZapuskatelHodaWorkspace;
@@ -111,8 +112,8 @@ final class ObrabotkaWorkspaceBackgroundJob extends AbstractBackgroundJob
             return;
         }
 
-        if ($result === UmeetUpravlyatWorkspace::RESULT_FAILURE) {
-            $this->otmetitOshibku($workspace, StatusWorkspace::CREATING);
+        if ($result->status === UmeetUpravlyatWorkspace::RESULT_FAILURE) {
+            $this->otmetitOshibku($workspace, StatusWorkspace::CREATING, $result);
 
             return;
         }
@@ -136,8 +137,8 @@ final class ObrabotkaWorkspaceBackgroundJob extends AbstractBackgroundJob
             return;
         }
 
-        if ($result === UmeetUpravlyatWorkspace::RESULT_FAILURE) {
-            $this->otmetitOshibku($workspace, StatusWorkspace::STARTING);
+        if ($result->status === UmeetUpravlyatWorkspace::RESULT_FAILURE) {
+            $this->otmetitOshibku($workspace, StatusWorkspace::STARTING, $result);
 
             return;
         }
@@ -163,8 +164,8 @@ final class ObrabotkaWorkspaceBackgroundJob extends AbstractBackgroundJob
             return;
         }
 
-        if ($result === UmeetUpravlyatWorkspace::RESULT_FAILURE) {
-            $this->otmetitOshibku($workspace, StatusWorkspace::ARCHIVING);
+        if ($result->status === UmeetUpravlyatWorkspace::RESULT_FAILURE) {
+            $this->otmetitOshibku($workspace, StatusWorkspace::ARCHIVING, $result);
 
             return;
         }
@@ -190,8 +191,8 @@ final class ObrabotkaWorkspaceBackgroundJob extends AbstractBackgroundJob
             return;
         }
 
-        if ($result === UmeetUpravlyatWorkspace::RESULT_FAILURE) {
-            $this->otmetitOshibku($workspace, StatusWorkspace::DELETING);
+        if ($result->status === UmeetUpravlyatWorkspace::RESULT_FAILURE) {
+            $this->otmetitOshibku($workspace, StatusWorkspace::DELETING, $result);
 
             return;
         }
@@ -229,11 +230,15 @@ final class ObrabotkaWorkspaceBackgroundJob extends AbstractBackgroundJob
         $update = WorkspacePendingUpdate::fromArray($pending['payload']);
         $state = $workspace->getWorkspace();
 
-        if ($result === UmeetUpravlyatWorkspace::RESULT_FAILURE) {
+        if ($result->status === UmeetUpravlyatWorkspace::RESULT_FAILURE) {
             $this->otkatitObnovlenie($update->files);
             $this->workspaces->deletePendingUpdate($workspace->getId());
             $workspace->sbrositOperaciyu(time());
-            $workspace->otmetitOshibku('opencode.workspace.update_failed', time());
+            $workspace->otmetitOshibku(
+                'opencode.workspace.update_failed',
+                time(),
+                $result->errorMessage,
+            );
             $this->workspaces->update($workspace);
 
             return;
@@ -301,14 +306,21 @@ final class ObrabotkaWorkspaceBackgroundJob extends AbstractBackgroundJob
         $this->workspaces->update($workspace);
     }
 
-    private function otmetitOshibku(WorkspaceSession $workspace, StatusWorkspace $from): void
-    {
+    private function otmetitOshibku(
+        WorkspaceSession $workspace,
+        StatusWorkspace $from,
+        ?RezultatOperaciiWorkspace $result = null,
+    ): void {
         if (!$this->workspaces->perevestiStatus($workspace->getId(), [$from], StatusWorkspace::ERROR)) {
             return;
         }
 
         $fresh = $this->workspaces->getById($workspace->getId());
-        $fresh->getWorkspace()->otmetitOshibku(self::ERROR_KEY, time());
+        $fresh->otmetitOshibku(
+            $result?->errorKey ?? self::ERROR_KEY,
+            time(),
+            $result?->errorMessage,
+        );
         $this->workspaces->update($fresh);
     }
 

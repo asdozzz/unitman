@@ -58,11 +58,13 @@ return function (ContainerConfigurator $configuration) {
         ->autoconfigure()
         ->bind('$centrifugoSecret', '%env(CENTRIFUGO_SECRET)%')
         ->bind('$workspaceMaxFiles', '%env(int:MEDIATEKA_WORKSPACE_MAX_FILES)%')
-        ->bind('$artifactMaxBytes', '%env(int:OPENCODE_ARTIFACT_MAX_BYTES)%')
-        ->bind('$artifactMaxFiles', '%env(int:OPENCODE_ARTIFACT_MAX_FILES)%')
-        ->bind('$artifactMaxTotalBytes', '%env(int:OPENCODE_ARTIFACT_MAX_TOTAL_BYTES)%')
-        ->bind('$artifactPreviewMaxBytes', '%env(int:OPENCODE_ARTIFACT_PREVIEW_MAX_BYTES)%')
-        ->bind('$artifactAllowedExtensions', '%env(OPENCODE_ARTIFACT_ALLOWED_EXT)%');
+        // Дефолты через env(default:...): отсутствие переменной в окружении
+        // не должно ронять endpoint приёма артефактов с 500.
+        ->bind('$artifactMaxBytes', '%env(int:default:2097152:OPENCODE_ARTIFACT_MAX_BYTES)%')
+        ->bind('$artifactMaxFiles', '%env(int:default:5:OPENCODE_ARTIFACT_MAX_FILES)%')
+        ->bind('$artifactMaxTotalBytes', '%env(int:default:8388608:OPENCODE_ARTIFACT_MAX_TOTAL_BYTES)%')
+        ->bind('$artifactPreviewMaxBytes', '%env(int:default:524288:OPENCODE_ARTIFACT_PREVIEW_MAX_BYTES)%')
+        ->bind('$artifactAllowedExtensions', '%env(default:md,txt,json,yaml,yml,csv,log:OPENCODE_ARTIFACT_ALLOWED_EXT)%');
 
     $services->load('App\\OpenCode\\', './{Business,Infra,Acl,Api}')
         ->exclude([
@@ -111,7 +113,7 @@ return function (ContainerConfigurator $configuration) {
     $services->set(UmeetUpravlyatFaylamiWorkspace::class, MediatekaFaylyWorkspaceAdapter::class);
     $services->set(UmeetPoluchatNavyki::class, SkillAdapter::class);
 
-    // Имя артефакта: allowlist из env, лимит длины — дефолт конструктора.
+    // Имя артефакта: allowlist из env с дефолтом, лимит длины — дефолт конструктора.
     $services->set(ImyaFajlaHoda::class)
-        ->arg('$allowedExtensions', '%env(OPENCODE_ARTIFACT_ALLOWED_EXT)%');
+        ->arg('$allowedExtensions', '%env(default:md,txt,json,yaml,yml,csv,log:OPENCODE_ARTIFACT_ALLOWED_EXT)%');
 };

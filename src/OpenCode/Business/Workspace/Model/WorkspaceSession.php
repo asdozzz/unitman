@@ -283,9 +283,9 @@ final class WorkspaceSession
         $this->updatedAt = $now;
     }
 
-    public function otmetitOshibku(string $errorKey, int $now): void
+    public function otmetitOshibku(string $errorKey, int $now, ?string $errorMessage = null): void
     {
-        $this->workspace->otmetitOshibku($errorKey, $now);
+        $this->workspace->otmetitOshibku($errorKey, $now, $errorMessage);
         $this->updatedAt = $now;
     }
 

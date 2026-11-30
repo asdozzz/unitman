@@ -6,6 +6,7 @@ namespace App\OpenCode\Business\Port;
 
 use App\OpenCode\Business\Model\SessiyaOpenCode;
 use App\OpenCode\Business\Model\WorkspacePendingUpdate;
+use App\OpenCode\Business\ReadModel\RezultatOperaciiWorkspace;
 use App\OpenCode\Business\ReadModel\RezultatProverkiIzmeneniyWorkspace;
 use App\OpenCode\Business\Workspace\Model\WorkspaceSession;
 
@@ -42,8 +43,10 @@ interface UmeetUpravlyatWorkspace
     public function poluchitIzmeneniya(SessiyaOpenCode|WorkspaceSession $session): RezultatProverkiIzmeneniyWorkspace;
 
     /**
-     * Результат текущей операции: `success`, `failure` или null, пока workflow
-     * ещё выполняется.
+     * Результат текущей операции. `null` — workflow ещё выполняется.
+     *
+     * При `RESULT_FAILURE` содержит настоящий текст ошибки (`errorMessage`) и
+     * стабильный ключ (`errorKey`), чтобы UI показал причину, а не заглушку.
      */
-    public function poluchitRezultatOperacii(SessiyaOpenCode|WorkspaceSession $session): ?string;
+    public function poluchitRezultatOperacii(SessiyaOpenCode|WorkspaceSession $session): ?RezultatOperaciiWorkspace;
 }

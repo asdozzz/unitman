@@ -76,6 +76,7 @@ final class PoluchitSpisokWorkspaceSessiiQuery
                 $workspace->estArhiv(),
                 $workspace->getArchiveReason(),
                 $state->getErrorKey(),
+                $state->getErrorMessage(),
                 array_map(
                     static fn (ProektWorkspace $project): ProektWorkspaceReadModel => ProektWorkspaceReadModel::izModela($project),
                     $state->getProjects(),

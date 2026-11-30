@@ -288,12 +288,12 @@ final class SqlWorkspaceSessionRepository implements WorkspaceSessionRepository
         $this->connection->executeStatement(
             'insert into ' . self::TABLE . ' ('
             . 'id, account_id, credential_id, name, branch, status, read_only, initial_prompt, '
-            . 'initial_prompt_started_at, error_key, operation, operation_workflow_id, '
+            . 'initial_prompt_started_at, error_key, error_message, operation, operation_workflow_id, '
             . 'operation_attempts, next_attempt_at, external_session_id, archived_at, '
             . 'archive_reason, model, created_at, updated_at'
             . ') values ('
             . ':id, :account_id, :credential_id, :name, :branch, :status, :read_only, :initial_prompt, '
-            . ':initial_prompt_started_at, :error_key, :operation, :operation_workflow_id, '
+            . ':initial_prompt_started_at, :error_key, :error_message, :operation, :operation_workflow_id, '
             . ':operation_attempts, :next_attempt_at, :external_session_id, :archived_at, '
             . ':archive_reason, :model, :created_at, :updated_at'
             . ') on conflict (id) do update set '
@@ -305,6 +305,7 @@ final class SqlWorkspaceSessionRepository implements WorkspaceSessionRepository
             . 'initial_prompt = excluded.initial_prompt, '
             . 'initial_prompt_started_at = excluded.initial_prompt_started_at, '
             . 'error_key = excluded.error_key, '
+            . 'error_message = excluded.error_message, '
             . 'operation = excluded.operation, '
             . 'operation_workflow_id = excluded.operation_workflow_id, '
             . 'operation_attempts = excluded.operation_attempts, '
@@ -325,6 +326,7 @@ final class SqlWorkspaceSessionRepository implements WorkspaceSessionRepository
                 'initial_prompt' => $state->getInitialPrompt(),
                 'initial_prompt_started_at' => $state->getInitialPromptStartedAt(),
                 'error_key' => $state->getErrorKey(),
+                'error_message' => $state->getErrorMessage(),
                 'operation' => $state->getOperation(),
                 'operation_workflow_id' => $state->getOperationWorkflowId(),
                 'operation_attempts' => $state->getOperationAttempts(),
@@ -347,6 +349,7 @@ final class SqlWorkspaceSessionRepository implements WorkspaceSessionRepository
                 'initial_prompt' => ParameterType::STRING,
                 'initial_prompt_started_at' => ParameterType::INTEGER,
                 'error_key' => ParameterType::STRING,
+                'error_message' => ParameterType::STRING,
                 'operation' => ParameterType::STRING,
                 'operation_workflow_id' => ParameterType::STRING,
                 'operation_attempts' => ParameterType::INTEGER,
@@ -561,6 +564,7 @@ final class SqlWorkspaceSessionRepository implements WorkspaceSessionRepository
                 (int) $row['created_at'],
                 (int) $row['updated_at'],
                 $units,
+                self::nullableString($row['error_message'] ?? null),
             ),
             (int) $row['created_at'],
             (int) $row['updated_at'],

@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\OpenCode\Tests\Api;
 
 use App\OpenCode\Business\Model\HodOpenCode;
+use Doctrine\DBAL\Connection;
 use App\OpenCode\Business\Model\SessiyaOpenCode;
 use App\OpenCode\Business\Port\HodOpenCodeRepository;
 use App\OpenCode\Business\Port\SessiyaOpenCodeRepository;
 use App\OpenCode\Business\Port\UmeetUpravlyatFaylamiWorkspace;
+use App\OpenCode\Business\Workspace\Port\WorkspaceSessionRepository;
+use App\OpenCode\Business\Workspace\Port\WorkspaceTurnRepository;
 use App\OpenCode\Tests\Support\FabrikaWorkspace;
 use App\OpenCode\Tests\Support\ImitaciyaUpravleniyaFaylamiWorkspace;
 use App\Runner\Business\Model\RunnerState;
@@ -38,7 +41,11 @@ final class RunnerArtifactControllerTest extends WebTestCase
 
     private ImitaciyaUpravleniyaFaylamiWorkspace $files;
 
-    private HodOpenCode $turn;
+    /**
+     * Легаси-ход. `null` моделирует чат нового workspace-агрегата, где ход
+     * хранится только в `opencode_workspace_turn`.
+     */
+    private ?HodOpenCode $turn;
 
     private SessiyaOpenCode $session;
 
@@ -257,6 +264,58 @@ final class RunnerArtifactControllerTest extends WebTestCase
         $this->otpravit('small.md', 'a');
 
         self::assertResponseStatusCodeSame(422);
+    }
+
+    #[Test]
+    public function hod_workspace_agregata_prinimaet_fajl(): void
+    {
+        // Новый чат workspace хранит ходы только в своём агрегате: легаси
+        // `opencode_turn` пуст. Используем реальные workspace-репозитории и
+        // откатываем транзакцию, чтобы не оставлять данные в БД.
+        $this->turn = null;
+
+        $container = static::getContainer();
+        $db = $container->get(Connection::class);
+        $db->beginTransaction();
+
+        $workspaceId = 'ws-' . uniqid('', true);
+        $turnId = 'turn-' . uniqid('', true);
+        $workflowId = 'wf-' . uniqid('', true);
+
+        try {
+            $container->get(WorkspaceSessionRepository::class)
+                ->save(FabrikaWorkspace::workspaceSession($workspaceId, 'ws-' . uniqid('', true)));
+
+            $turnsRepo = $container->get(WorkspaceTurnRepository::class);
+            $turnsRepo->save(
+                HodOpenCode::create(
+                    $turnId,
+                    $workspaceId,
+                    1,
+                    $workflowId,
+                    'Привет',
+                    [],
+                    FabrikaWorkspace::NOW,
+                ),
+            );
+
+            self::assertNotNull(
+                $turnsRepo->findByWorkflowId($workflowId),
+                'test setup: workspace turn must be persisted and visible',
+            );
+
+            $otvet = $this->otpravit('plan.md', '# План', query: [
+                'workflowId' => $workflowId,
+                'workspaceId' => $workspaceId,
+            ]);
+
+            self::assertResponseStatusCodeSame(200);
+            self::assertSame('success', $otvet['status']);
+            self::assertSame($workspaceId, $otvet['data']['workspaceId']);
+            self::assertSame($turnId, $otvet['data']['turnId']);
+        } finally {
+            $db->rollBack();
+        }
     }
 
     #[Test]

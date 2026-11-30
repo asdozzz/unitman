@@ -13,6 +13,9 @@ use App\OpenCode\Business\Port\UmeetUpravlyatFaylamiWorkspace;
 use App\OpenCode\Business\ReadModel\FajlHodaReadModel;
 use App\OpenCode\Business\UseCase\PrinyatFajlHodaUseCase;
 use App\OpenCode\Business\Utils\ImyaFajlaHoda;
+use App\OpenCode\Business\Workspace\Model\WorkspaceSession;
+use App\OpenCode\Business\Workspace\Port\WorkspaceSessionRepository;
+use App\OpenCode\Business\Workspace\Port\WorkspaceTurnRepository;
 use App\OpenCode\Tests\Support\FabrikaWorkspace;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -133,6 +136,90 @@ final class PrinyatFajlHodaUseCaseTest extends TestCase
 
         $this->useCase($this->files(), null, $this->mockSessions($session))
             ->handle($this->komanda('plan.md', '# План'));
+    }
+
+    #[Test]
+    public function hod_workspace_agregata_prinimaet_fajl(): void
+    {
+        $files = $this->files();
+        $files->expects($this->once())
+            ->method('zaregistrirovatFajlHoda')
+            ->with(
+                self::WORKSPACE_ID,
+                'account-1',
+                self::TURN_ID,
+                'plan.md',
+                'text/markdown',
+                '# План',
+                $this->isType('int'),
+            )
+            ->willReturn($this->readModel('file-1', 'plan.md'));
+
+        $file = $this->workspaceUseCase($files)->handle($this->komanda('plan.md', '# План'));
+
+        self::assertSame('file-1', $file->fileId);
+        self::assertSame('plan.md', $file->name);
+    }
+
+    #[Test]
+    public function nezavershennyj_hod_agregata_otklonyaetsya(): void
+    {
+        $workspaces = $this->createMock(WorkspaceSessionRepository::class);
+        $workspaces->expects($this->never())->method('findById');
+
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('opencode.artifact.turn_not_running');
+
+        $this->workspaceUseCase($this->files(), null, $this->turn('ANSWERED'), $workspaces)
+            ->handle($this->komanda('plan.md', '# План'));
+    }
+
+    #[Test]
+    public function chuzhoj_workspace_agregata_otklonyaetsya(): void
+    {
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('opencode.artifact.workspace_mismatch');
+
+        $this->workspaceUseCase(
+            $this->files(),
+            FabrikaWorkspace::workspaceSession('other-workspace'),
+        )->handle($this->komanda('plan.md', '# План'));
+    }
+
+    #[Test]
+    public function arhivnyj_workspace_agregata_otklonyaetsya(): void
+    {
+        $workspace = FabrikaWorkspace::workspaceSession();
+        $workspace->arhivirovat('manual', FabrikaWorkspace::NOW + 1);
+
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('opencode.artifact.workspace_archived');
+
+        $this->workspaceUseCase($this->files(), $workspace)
+            ->handle($this->komanda('plan.md', '# План'));
+    }
+
+    #[Test]
+    public function neizvestnyj_hod_agregata_ne_trogaet_legacy_sessiyu(): void
+    {
+        $turns = $this->createMock(HodOpenCodeRepository::class);
+        $turns->method('findByWorkflowId')->willReturn(null);
+
+        $sessions = $this->createMock(SessiyaOpenCodeRepository::class);
+        $sessions->expects($this->never())->method('findById');
+
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('opencode.artifact.turn_not_found');
+
+        (new PrinyatFajlHodaUseCase(
+            $turns,
+            $sessions,
+            $this->files(),
+            $this->imya(),
+            2_097_152,
+            5,
+            8_388_608,
+        ))->handle($this->komanda('plan.md', '# План'));
     }
 
     #[Test]
@@ -272,6 +359,40 @@ final class PrinyatFajlHodaUseCaseTest extends TestCase
             2_097_152,
             5,
             8_388_608,
+        );
+    }
+
+    /**
+     * Ход нового workspace-агрегата: легаси-репозиторий пуст, ход и сессия
+     * берутся из workspace-таблиц.
+     */
+    private function workspaceUseCase(
+        UmeetUpravlyatFaylamiWorkspace $files,
+        ?WorkspaceSession $workspace = null,
+        ?HodOpenCode $workspaceTurn = null,
+        ?WorkspaceSessionRepository $workspaces = null,
+    ): PrinyatFajlHodaUseCase {
+        $legacy = $this->createMock(HodOpenCodeRepository::class);
+        $legacy->method('findByWorkflowId')->willReturn(null);
+
+        $turns = $this->createMock(WorkspaceTurnRepository::class);
+        $turns->method('findByWorkflowId')->willReturn($workspaceTurn ?? $this->turn());
+
+        if ($workspaces === null) {
+            $workspaces = $this->createMock(WorkspaceSessionRepository::class);
+            $workspaces->method('findById')->willReturn($workspace ?? FabrikaWorkspace::workspaceSession());
+        }
+
+        return new PrinyatFajlHodaUseCase(
+            $legacy,
+            $this->createMock(SessiyaOpenCodeRepository::class),
+            $files,
+            $this->imya(),
+            2_097_152,
+            5,
+            8_388_608,
+            $turns,
+            $workspaces,
         );
     }
 

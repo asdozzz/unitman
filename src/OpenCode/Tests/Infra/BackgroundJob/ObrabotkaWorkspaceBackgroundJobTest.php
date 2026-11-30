@@ -65,7 +65,7 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
-            ->willReturn(UmeetUpravlyatWorkspace::RESULT_SUCCESS);
+            ->willReturn(new \App\OpenCode\Business\ReadModel\RezultatOperaciiWorkspace(UmeetUpravlyatWorkspace::RESULT_SUCCESS));
 
         $runner = $this->createMock(UmeetVypolnyatHodOpenCode::class);
         $runner->expects($this->once())->method('nachatHod')->willReturn('workflow-1');
@@ -97,7 +97,7 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
-            ->willReturn(UmeetUpravlyatWorkspace::RESULT_SUCCESS);
+            ->willReturn(new \App\OpenCode\Business\ReadModel\RezultatOperaciiWorkspace(UmeetUpravlyatWorkspace::RESULT_SUCCESS));
 
         $job = $this->job($repository, $manager);
 
@@ -116,7 +116,7 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
-            ->willReturn(UmeetUpravlyatWorkspace::RESULT_SUCCESS);
+            ->willReturn(new \App\OpenCode\Business\ReadModel\RezultatOperaciiWorkspace(UmeetUpravlyatWorkspace::RESULT_SUCCESS));
 
         $job = $this->job($repository, $manager);
 
@@ -148,7 +148,7 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
-            ->willReturn(UmeetUpravlyatWorkspace::RESULT_SUCCESS);
+            ->willReturn(new \App\OpenCode\Business\ReadModel\RezultatOperaciiWorkspace(UmeetUpravlyatWorkspace::RESULT_SUCCESS));
 
         $job = $this->job($repository, $manager, null, $fayly);
 
@@ -182,7 +182,7 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
-            ->willReturn(UmeetUpravlyatWorkspace::RESULT_SUCCESS);
+            ->willReturn(new \App\OpenCode\Business\ReadModel\RezultatOperaciiWorkspace(UmeetUpravlyatWorkspace::RESULT_SUCCESS));
 
         $job = $this->job($repository, $manager, null, $fayly, $logger);
 
@@ -206,7 +206,7 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
-            ->willReturn(UmeetUpravlyatWorkspace::RESULT_FAILURE);
+            ->willReturn(new \App\OpenCode\Business\ReadModel\RezultatOperaciiWorkspace(UmeetUpravlyatWorkspace::RESULT_FAILURE));
 
         $job = $this->job($repository, $manager);
 
@@ -238,7 +238,7 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
-            ->willReturn(UmeetUpravlyatWorkspace::RESULT_SUCCESS);
+            ->willReturn(new \App\OpenCode\Business\ReadModel\RezultatOperaciiWorkspace(UmeetUpravlyatWorkspace::RESULT_SUCCESS));
 
         $fayly = new ImitaciyaUpravleniyaFaylamiWorkspace();
 
@@ -280,7 +280,7 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
-            ->willReturn(UmeetUpravlyatWorkspace::RESULT_FAILURE);
+            ->willReturn(new \App\OpenCode\Business\ReadModel\RezultatOperaciiWorkspace(UmeetUpravlyatWorkspace::RESULT_FAILURE));
 
         $fayly = new ImitaciyaUpravleniyaFaylamiWorkspace();
 

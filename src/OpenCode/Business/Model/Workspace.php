@@ -23,6 +23,9 @@ final class Workspace
 
     private const BRANCH_MAX_LENGTH = 256;
 
+    /** Максимальная длина сохранённого текста ошибки. */
+    private const ERROR_MESSAGE_MAX_LENGTH = 4000;
+
     /**
      * @param list<ProektWorkspace> $projects
      * @param list<WorkspaceUnit> $units
@@ -34,6 +37,7 @@ final class Workspace
         private StatusWorkspace $status,
         private bool $readOnly,
         private ?string $errorKey,
+        private ?string $errorMessage,
         private string $operation,
         private string $operationWorkflowId,
         private int $operationAttempts,
@@ -65,6 +69,7 @@ final class Workspace
             StatusWorkspace::CREATING,
             self::readOnlyDlyaProektov($projects),
             null,
+            null,
             self::OPERATION_CREATE,
             '',
             0,
@@ -94,6 +99,7 @@ final class Workspace
         int $createdAt,
         int $updatedAt,
         array $units = [],
+        ?string $errorMessage = null,
     ): self {
         $branch = self::normalizeBranch($branch);
 
@@ -104,6 +110,7 @@ final class Workspace
             $status,
             $readOnly,
             $errorKey,
+            $errorMessage === null ? null : self::normalizeErrorMessage($errorMessage),
             $operation,
             $operationWorkflowId,
             $operationAttempts,
@@ -165,6 +172,15 @@ final class Workspace
     public function getErrorKey(): ?string
     {
         return $this->errorKey;
+    }
+
+    /**
+     * Настоящий текст ошибки (без секретов), если операция завершилась
+     * неудачей. Может отсутствовать у старых записей.
+     */
+    public function getErrorMessage(): ?string
+    {
+        return $this->errorMessage;
     }
 
     public function getOperation(): string
@@ -276,9 +292,12 @@ final class Workspace
         $this->updatedAt = $now;
     }
 
-    public function otmetitOshibku(string $errorKey, int $now): void
+    public function otmetitOshibku(string $errorKey, int $now, ?string $errorMessage = null): void
     {
         $this->errorKey = $errorKey;
+        $this->errorMessage = $errorMessage === null || trim($errorMessage) === ''
+            ? null
+            : self::normalizeErrorMessage($errorMessage);
 
         if ($this->status->mozhnoPerevestiV(StatusWorkspace::ERROR)) {
             $this->status = StatusWorkspace::ERROR;
@@ -290,6 +309,7 @@ final class Workspace
     public function ochistitOshibku(int $now): void
     {
         $this->errorKey = null;
+        $this->errorMessage = null;
         $this->updatedAt = $now;
     }
 
@@ -304,6 +324,17 @@ final class Workspace
     {
         $this->initialPromptStartedAt = $now;
         $this->updatedAt = $now;
+    }
+
+    private static function normalizeErrorMessage(string $errorMessage): string
+    {
+        $errorMessage = trim($errorMessage);
+
+        if (mb_strlen($errorMessage) > self::ERROR_MESSAGE_MAX_LENGTH) {
+            $errorMessage = mb_substr($errorMessage, 0, self::ERROR_MESSAGE_MAX_LENGTH) . '…';
+        }
+
+        return $errorMessage;
     }
 
     private static function normalizeBranch(string $branch): string

@@ -13,6 +13,7 @@ final class ResultatUdaleniyaWorkspace
         public int $Success,
         public array $Steps = [],
         public string $ResponseId = '',
+        public string $ErrorMessage = '',
     ) {
     }
 }

@@ -75,7 +75,13 @@ final class UdalitWorkspaceSessiiUseCase
             );
 
             $failed = $this->workspaces->getById($workspaceId);
-            $failed->otmetitOshibku('opencode.workspace.operation_failed', time());
+            $failed->otmetitOshibku(
+                'opencode.workspace.operation_failed',
+                time(),
+                // DomainException несёт стабильный ключ перевода, а не текст:
+                // показывать его как сообщение не нужно.
+                $error instanceof \DomainException ? null : $error->getMessage(),
+            );
             $this->workspaces->update($failed);
 
             throw $error;

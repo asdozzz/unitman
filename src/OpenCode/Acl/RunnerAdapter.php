@@ -19,6 +19,7 @@ use App\OpenCode\Business\Port\UmeetUpravlyatWorkspace;
 use App\OpenCode\Business\Port\UmeetVypolnyatHodOpenCode;
 use App\OpenCode\Business\Port\UuidGenerator;
 use App\OpenCode\Business\Port\WorkspaceRunnerRepository;
+use App\OpenCode\Business\ReadModel\RezultatOperaciiWorkspace;
 use App\OpenCode\Business\ReadModel\RezultatProverkiIzmeneniyWorkspace;
 use App\OpenCode\Business\Utils\SlugWorkspace;
 use App\Runner\Api\RunnerApiInterface;
@@ -409,7 +410,7 @@ final class RunnerAdapter implements UmeetVypolnyatHodOpenCode, UmeetUpravlyatWo
         return new RezultatProverkiIzmeneniyWorkspace($result->Success, $mapped);
     }
 
-    public function poluchitRezultatOperacii(SessiyaOpenCode|WorkspaceSession $session): ?string
+    public function poluchitRezultatOperacii(SessiyaOpenCode|WorkspaceSession $session): ?RezultatOperaciiWorkspace
     {
         $workspace = $this->trebovatWorkspace($session);
         $workflowId = $workspace->getOperationWorkflowId();
@@ -420,16 +421,16 @@ final class RunnerAdapter implements UmeetVypolnyatHodOpenCode, UmeetUpravlyatWo
 
         try {
             return match ($workspace->getOperation()) {
-                Workspace::OPERATION_CREATE, Workspace::OPERATION_START => $this->rezultat(
+                Workspace::OPERATION_CREATE, Workspace::OPERATION_START => $this->rezultatZapuska(
                     $this->runnerApi->poluchitResultatZapuskaWorkspace($workflowId),
                 ),
-                Workspace::OPERATION_STOP => $this->rezultat(
+                Workspace::OPERATION_STOP => $this->rezultatOperacii(
                     $this->runnerApi->poluchitResultatOstanovkiWorkspace($workflowId),
                 ),
-                Workspace::OPERATION_DELETE => $this->rezultat(
+                Workspace::OPERATION_DELETE => $this->rezultatOperacii(
                     $this->runnerApi->poluchitResultatUdaleniyaWorkspace($workflowId),
                 ),
-                Workspace::OPERATION_UPDATE => $this->rezultat(
+                Workspace::OPERATION_UPDATE => $this->rezultatObnovleniya(
                     $this->runnerApi->poluchitRezultatObnovleniyaWorkspace($workflowId),
                 ),
                 default => null,
@@ -440,7 +441,7 @@ final class RunnerAdapter implements UmeetVypolnyatHodOpenCode, UmeetUpravlyatWo
             // статусе навсегда, а интерфейс крутил бы спиннер вечно. FAILURE
             // заставляет фоновую сверку пометить workspace как ERROR.
             if ($error->getMessage() === 'runner.workflow_unit_not_found') {
-                return self::RESULT_FAILURE;
+                return new RezultatOperaciiWorkspace(self::RESULT_FAILURE);
             }
 
             throw $error;
@@ -528,16 +529,95 @@ final class RunnerAdapter implements UmeetVypolnyatHodOpenCode, UmeetUpravlyatWo
         return $workspace;
     }
 
-    private function rezultat(?object $result): ?string
+    private function rezultatZapuska(?object $result): ?RezultatOperaciiWorkspace
     {
         if ($result === null) {
             return null;
         }
 
+        if ($this->uspeh($result)) {
+            return new RezultatOperaciiWorkspace(self::RESULT_SUCCESS);
+        }
+
+        return $this->otkaz($result, $result->Projects ?? []);
+    }
+
+    private function rezultatObnovleniya(?object $result): ?RezultatOperaciiWorkspace
+    {
+        if ($result === null) {
+            return null;
+        }
+
+        if ($this->uspeh($result)) {
+            return new RezultatOperaciiWorkspace(self::RESULT_SUCCESS);
+        }
+
+        return $this->otkaz($result, $result->Projects ?? []);
+    }
+
+    /**
+     * Результат stop/delete: списка проектов нет, причину несёт только
+     * верхнеуровневое поле ErrorMessage.
+     */
+    private function rezultatOperacii(?object $result): ?RezultatOperaciiWorkspace
+    {
+        if ($result === null) {
+            return null;
+        }
+
+        if ($this->uspeh($result)) {
+            return new RezultatOperaciiWorkspace(self::RESULT_SUCCESS);
+        }
+
+        return $this->otkaz($result, []);
+    }
+
+    /**
+     * Собирает причину отказа: сначала неудавшиеся проекты (у них самый
+     * конкретный текст), затем верхнеуровневый ErrorMessage. Ключ ошибки
+     * стабилен и переводится на фронте, текст показывается как есть.
+     *
+     * @param list<array<string, mixed>> $projects
+     */
+    private function otkaz(object $result, array $projects): RezultatOperaciiWorkspace
+    {
+        $key = null;
+        $message = null;
+
+        foreach ($projects as $project) {
+            if (!is_array($project) || ($project['Success'] ?? true)) {
+                continue;
+            }
+
+            $candidateKey = is_string($project['ErrorKey'] ?? null) ? $project['ErrorKey'] : null;
+            $candidateMessage = is_string($project['ErrorMessage'] ?? null) ? $project['ErrorMessage'] : null;
+
+            $key ??= $candidateKey;
+
+            if ($candidateMessage !== null && trim($candidateMessage) !== '') {
+                $message = $candidateMessage;
+                break;
+            }
+        }
+
+        $topMessage = is_string($result->ErrorMessage ?? null) ? $result->ErrorMessage : null;
+        if (($message === null || trim($message) === '') && $topMessage !== null && trim($topMessage) !== '') {
+            $message = $topMessage;
+        }
+
+        return new RezultatOperaciiWorkspace(
+            self::RESULT_FAILURE,
+            $key ?? 'opencode.workspace.operation_failed',
+            $message,
+        );
+    }
+
+    private function uspeh(object $result): bool
+    {
         /** @var int|bool $success */
         $success = $result->Success ?? 0;
 
-        return $success ? self::RESULT_SUCCESS : self::RESULT_FAILURE;
+        return (bool) $success;
     }
 
     private function prevratit(ResultatHodaOpenCode $result): RezultatHodaOpenCode

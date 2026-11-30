@@ -32,6 +32,7 @@ final class WorkspaceReadModel
         public readonly bool $archived,
         public readonly ?string $archiveReason,
         public readonly ?string $errorKey,
+        public readonly ?string $errorMessage,
         public readonly array $projects,
         public readonly ?string $ideLink,
         public readonly int $createdAt,
@@ -70,6 +71,7 @@ final class WorkspaceReadModel
             $session->estArhiv(),
             $session->getArchiveReason(),
             $workspace?->getErrorKey(),
+            $workspace?->getErrorMessage(),
             array_map(
                 static fn (ProektWorkspace $project): ProektWorkspaceReadModel => ProektWorkspaceReadModel::izModela($project),
                 $workspace?->getProjects() ?? [],
@@ -101,6 +103,7 @@ final class WorkspaceReadModel
      *     archived: bool,
      *     archiveReason: string|null,
      *     errorKey: string|null,
+     *     errorMessage: string|null,
      *     projects: list<array<string, mixed>>,
      *     ideLink: string|null,
      *     createdAt: int,
@@ -126,6 +129,7 @@ final class WorkspaceReadModel
             'archived' => $this->archived,
             'archiveReason' => $this->archiveReason,
             'errorKey' => $this->errorKey,
+            'errorMessage' => $this->errorMessage,
             'projects' => array_map(
                 static fn (ProektWorkspaceReadModel $project): array => $project->toArray(),
                 $this->projects,
