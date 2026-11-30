@@ -16,7 +16,6 @@ use App\OpenCode\Business\Port\WorkspaceRunnerRepository;
 use App\OpenCode\Business\UnitSession\Port\UnitSessionRepository;
 use App\OpenCode\Business\UnitSession\Port\UnitSessionTurnRepository;
 use App\OpenCode\Business\Port\UchastnikiSessiiRepository;
-use App\OpenCode\Business\Workspace\Model\WorkspaceFeatureFlags;
 use App\OpenCode\Business\Workspace\Port\WorkspaceNotificationsRepository;
 use App\OpenCode\Business\Workspace\Port\WorkspaceParticipantsRepository;
 use App\OpenCode\Business\Workspace\Port\WorkspaceSessionRepository;
@@ -34,7 +33,6 @@ use App\OpenCode\Business\Port\UmeetUpravlyatWorkspace;
 use App\OpenCode\Business\Port\UmeetVypolnyatHodOpenCode;
 use App\OpenCode\Business\Port\UvedomleniyaOpenCodeRepository;
 use App\OpenCode\Business\Port\UuidGenerator;
-use App\OpenCode\Business\Workspace\Port\WorkspaceMirror;
 use App\OpenCode\Infra\Adapter\RamseyUuidGenerator;
 use App\OpenCode\Infra\Repository\SqlAgentModeRepository;
 use App\OpenCode\Infra\Repository\SqlHodOpenCodeRepository;
@@ -44,7 +42,6 @@ use App\OpenCode\Infra\Repository\SqlWorkspaceRunnerRepository;
 use App\OpenCode\Infra\Repository\SqlUvedomleniyaOpenCodeRepository;
 use App\OpenCode\Infra\Repository\UnitSession\SqlUnitSessionRepository;
 use App\OpenCode\Infra\Repository\UnitSession\SqlUnitSessionTurnRepository;
-use App\OpenCode\Infra\Repository\Workspace\SqlWorkspaceMirror;
 use App\OpenCode\Infra\Repository\Workspace\SqlWorkspaceNotificationsRepository;
 use App\OpenCode\Infra\Repository\Workspace\SqlWorkspaceParticipantsRepository;
 use App\OpenCode\Infra\Repository\Workspace\SqlWorkspaceSessionRepository;
@@ -97,19 +94,6 @@ return function (ContainerConfigurator $configuration) {
     $services->set(WorkspaceParticipantsRepository::class, SqlWorkspaceParticipantsRepository::class);
     $services->set(WorkspaceNotificationsRepository::class, SqlWorkspaceNotificationsRepository::class);
     $services->set(UuidGenerator::class, RamseyUuidGenerator::class);
-
-    // Флаги cutover. Пока выключены — источник истины легаси. Валидация
-    // комбинации выполняется в конструкторе: WRITE требует READ, а READ без
-    // WRITE допустим только при включённом зеркале.
-    $services->set(WorkspaceFeatureFlags::class)
-        ->arg('$read', '%env(bool:OPENCODE_WORKSPACE_READ)%')
-        ->arg('$write', '%env(bool:OPENCODE_WORKSPACE_WRITE)%')
-        ->arg('$mirror', '%env(bool:OPENCODE_WORKSPACE_MIRROR_WRITE)%');
-
-    // Одностороннее зеркало легаси -> новый агрегат. По умолчанию выключено:
-    // включение — фаза 2 (`OPENCODE_WORKSPACE_MIRROR_WRITE=1`).
-    $services->set(WorkspaceMirror::class, SqlWorkspaceMirror::class)
-        ->arg('$enabled', '%env(bool:OPENCODE_WORKSPACE_MIRROR_WRITE)%');
 
     // Уведомления о новых сообщениях OpenCode.
     $services->set(UvedomleniyaOpenCodeRepository::class, SqlUvedomleniyaOpenCodeRepository::class);

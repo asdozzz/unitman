@@ -66,6 +66,9 @@ function unitman_contracts_is_auth_artifact_operation(string $path): bool
         '~^/api/login$~',
         '~^/api/account/login$~',
         '~^/api/account/refreshToken$~i',
+        // Connection-токен Centrifugo — транспортный артефакт аутентификации:
+        // без него браузер не может установить websocket-сессию.
+        '~^/api/account/centrifugoToken$~i',
         '~^/api/oauth/[^/]+/callback$~i',
         '~^/api/oauth/exchange$~i',
     ];

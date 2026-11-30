@@ -7,20 +7,15 @@ namespace App\OpenCode\Infra\Repository;
 use App\OpenCode\Business\Model\HodOpenCode;
 use App\OpenCode\Business\Model\RezultatHodaOpenCode;
 use App\OpenCode\Business\Port\HodOpenCodeRepository;
-use App\OpenCode\Business\Workspace\Port\WorkspaceMirror;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
-use Psr\Log\LoggerInterface;
 
 final class SqlHodOpenCodeRepository implements HodOpenCodeRepository
 {
     private const TABLE = 'opencode_turn';
 
-    public function __construct(
-        private Connection $connection,
-        private ?WorkspaceMirror $mirror = null,
-        private ?LoggerInterface $logger = null,
-    ) {
+    public function __construct(private Connection $connection)
+    {
     }
 
     public function save(HodOpenCode $turn): void
@@ -72,8 +67,6 @@ final class SqlHodOpenCodeRepository implements HodOpenCodeRepository
                 'finished_at' => ParameterType::INTEGER,
             ]
         );
-
-        $this->zerkalit(static fn (WorkspaceMirror $mirror) => $mirror->zerkalitHod($turn->getId()));
     }
 
     public function update(HodOpenCode $turn): void
@@ -101,8 +94,6 @@ final class SqlHodOpenCodeRepository implements HodOpenCodeRepository
                 'id' => ParameterType::STRING,
             ]
         );
-
-        $this->zerkalit(static fn (WorkspaceMirror $mirror) => $mirror->zerkalitHod($turn->getId()));
     }
 
     public function getById(string $id): HodOpenCode
@@ -250,24 +241,6 @@ final class SqlHodOpenCodeRepository implements HodOpenCodeRepository
         );
 
         return $occupied !== false;
-    }
-
-    /**
-     * Best-effort зеркало: ошибка не должна ломать легаси-операцию.
-     */
-    private function zerkalit(callable $deistvie): void
-    {
-        if ($this->mirror === null || !$this->mirror->isEnabled()) {
-            return;
-        }
-
-        try {
-            $deistvie($this->mirror);
-        } catch (\Throwable $exception) {
-            $this->logger?->error('opencode.workspace.mirror_failed', [
-                'error' => $exception->getMessage(),
-            ]);
-        }
     }
 
     private function encodeAnswers(HodOpenCode $turn): string

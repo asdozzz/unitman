@@ -9,10 +9,10 @@ use App\OpenCode\Business\Command\IzmenitUchastnika;
 use App\OpenCode\Business\Command\PoluchitUchastnikov;
 use App\OpenCode\Business\Command\UdalitUchastnika;
 use App\OpenCode\Business\ReadModel\UchastnikSessiiReadModel;
-use App\OpenCode\Business\UseCase\DobavitUchastnikaUseCase;
-use App\OpenCode\Business\UseCase\IzmenitUchastnikaUseCase;
-use App\OpenCode\Business\UseCase\PoluchitUchastnikovQuery;
-use App\OpenCode\Business\UseCase\UdalitUchastnikaUseCase;
+use App\OpenCode\Business\Workspace\UseCase\DobavitUchastnikaVWorkspaceSessiiUseCase;
+use App\OpenCode\Business\Workspace\UseCase\IzmenitUchastnikaVWorkspaceSessiiUseCase;
+use App\OpenCode\Business\Workspace\UseCase\PoluchitUchastnikovWorkspaceSessiiQuery;
+use App\OpenCode\Business\Workspace\UseCase\UdalitUchastnikaIzWorkspaceSessiiUseCase;
 use App\Utils\Model\Reponse\Response;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -30,10 +30,10 @@ use Symfony\Component\Routing\Attribute\Route;
 final class WorkspaceParticipantController extends AbstractController
 {
     public function __construct(
-        private readonly PoluchitUchastnikovQuery $list,
-        private readonly DobavitUchastnikaUseCase $add,
-        private readonly IzmenitUchastnikaUseCase $change,
-        private readonly UdalitUchastnikaUseCase $remove,
+        private readonly PoluchitUchastnikovWorkspaceSessiiQuery $list,
+        private readonly DobavitUchastnikaVWorkspaceSessiiUseCase $add,
+        private readonly IzmenitUchastnikaVWorkspaceSessiiUseCase $change,
+        private readonly UdalitUchastnikaIzWorkspaceSessiiUseCase $remove,
     ) {
     }
 

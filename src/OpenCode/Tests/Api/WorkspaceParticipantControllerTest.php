@@ -505,7 +505,7 @@ final class WorkspaceParticipantControllerTest extends WebTestCase
 
     private function perewestiStatus(string $id, string $status): void
     {
-        $this->db->update('opencode_workspace', ['status' => $status], ['session_id' => $id]);
+        $this->db->update('opencode_workspace_session', ['status' => $status], ['id' => $id]);
     }
 
     /**

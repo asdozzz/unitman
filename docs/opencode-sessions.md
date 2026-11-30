@@ -949,23 +949,20 @@ visibility Temporal. Ограничения:
    с интервалом 5 секунд. Без него архивные сессии и сессии, застрявшие в
    `blocked`, не обновляются, пока пользователь сам не откроет страницу юнита.
 
-## 10. Workspace-агрегат: флаги, contract и откат
+## 10. Workspace-агрегат
 
-Workspace-чат OpenCode переехал на `opencode_workspace_session*`. Для новых
-установок флаги включены по умолчанию (`OPENCODE_WORKSPACE_READ=1`,
-`OPENCODE_WORKSPACE_WRITE=1`); в `.env.test` они остаются `0`.
+Workspace-чат OpenCode работает на `opencode_workspace_session*` без флагов,
+зеркала и dual-routing. Легаси-таблицы `opencode_workspace*` удалены
+контрактной миграцией
+[`Version20261130120000`](src/OpenCode/Migrations/Version20261130120000.php:1).
 
-- Флаги можно выключить для отката: `WRITE=0` возвращает запись в легаси,
-  `READ=0` — чтение. После выключения выполните
-  `app:opencode:workspace-migration:rollback-sync --since=<cutover_ts>` и
-  проверьте `app:opencode:workspace-migration:check` (exit `0`).
-- `app:opencode:workspace-migration:contract` по умолчанию dry-run. С `--force`
-  удаляет только workspace-строки легаси (`opencode_session` с `tip='workspace'`,
-  `opencode_workspace*`, workspace-ходы/уведомления/участников) и не трогает
-  unit-сессии и `opencode_unit_session*`. Перед удалением обязателен чистый
-  `check` и rollback-sync-совместимость.
-- Unit-сессии по-прежнему работают через легаси-таблицы; их переезд в этот
-  объём не входит.
+- Чат, состояние, история, результат и прогресс — `/api/opencode/workspace-session/*`.
+- Жизненный цикл и участники — `/api/opencode/workspace/*`.
+- Фоновая сверка доводит транзитные статусы через
+  `WorkspaceSessionRepository::findAktivnieVTranzite`.
+
+Unit-сессии по-прежнему работают через легаси-таблицы; их переезд в этот объём
+не входит.
 
 ## 11. Моды агентов OpenCode
 

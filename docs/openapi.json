@@ -1108,6 +1108,59 @@
                 }
             }
         },
+        "/api/account/centrifugoToken": {
+            "post": {
+                "tags": [
+                    "Account"
+                ],
+                "summary": "Выдать connection-токен Centrifugo",
+                "description": "Возвращает JWT HS256 для подключения к Centrifugo. Подписан общим секретом CENTRIFUGO_SECRET, `sub` — id текущего аккаунта. Короткоживущий: клиент запрашивает новый при переподключении.",
+                "operationId": "post_app_account_infra_centrifugotoken__invoke",
+                "responses": {
+                    "200": {
+                        "description": "Connection-токен",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "success"
+                                            ],
+                                            "example": "success"
+                                        },
+                                        "data": {
+                                            "required": [
+                                                "token"
+                                            ],
+                                            "properties": {
+                                                "token": {
+                                                    "type": "string",
+                                                    "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Не авторизован"
+                    },
+                    "403": {
+                        "description": "Недостаточно прав (security.access_denied)"
+                    }
+                }
+            }
+        },
         "/api/oauth/providers": {
             "get": {
                 "tags": [

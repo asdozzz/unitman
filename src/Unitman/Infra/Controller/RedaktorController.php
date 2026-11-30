@@ -18,6 +18,7 @@ use App\Unitman\Business\UseCase\Unit\Redaktor\VklyuchitRedaktirovanieUnitaUseCa
 use App\Unitman\Business\UseCase\Unit\Redaktor\VykluchitRedaktirovanieUnitaUseCase;
 use App\Utils\Model\Reponse\Response;
 use OpenApi\Attributes as OA;
+use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
@@ -160,7 +161,23 @@ final class RedaktorController extends AbstractController
     public function poluchitSsylkuRedaktora(
         #[MapRequestPayload] PoluchitSsylkuRedaktora $command,
         PoluchitSsylkuRedaktoraQuery $query,
+        LoggerInterface $logger,
     ): JsonResponse {
-        return $this->json(Response::success($query->handle($command)));
+        $result = $query->handle($command);
+
+        // Инвариант контракта: фронтенд подставляет `ssylka` в
+        // `location.replace()` / `window.open()`. Относительное значение
+        // (например, голый подписанный токен) браузер развернул бы в путь
+        // приложения, и пользователь увидел бы страницу 404. Если инвариант
+        // когда-нибудь нарушится, это должно быть видно в логах, а не в UI.
+        if (!preg_match('~^https?://~i', $result->ssylka)) {
+            $logger->error('unit.redaktor.ssylka_ne_url', [
+                'unitId' => $command->unitId,
+                'redaktorMode' => $result->redaktorMode,
+                'ssylkaLength' => strlen($result->ssylka),
+            ]);
+        }
+
+        return $this->json(Response::success($result));
     }
 }

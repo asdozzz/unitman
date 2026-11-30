@@ -155,7 +155,11 @@ final class SpisokUnitovProjection extends AbstractProjection implements Unitman
         $prozesi = [];
         $prozesi[] = $fact->prozes;
         $readModel = $readModel->copyAndUpdateData([
-            'prozesi' => $prozesi
+            'prozesi' => $prozesi,
+            // Новый процесс означает новую работу: флаг ошибки от прошлой
+            // неудачи больше не является актуальным состоянием юнита.
+            // Без сброса он перекрывал бы индикатор «в работе» на карточке.
+            'error' => false,
         ]);
         $this->repository->update($readModel);
     }

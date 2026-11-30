@@ -11,7 +11,6 @@ use App\OpenCode\Business\Port\SessiyaOpenCodeRepository;
 use App\OpenCode\Business\Port\UmeetProveryatRekvizityOpenCode;
 use App\OpenCode\Business\Port\UmeetUpravlyatFaylamiWorkspace;
 use App\OpenCode\Business\Utils\ProverkaDostupaKSessii;
-use App\OpenCode\Business\Workspace\Model\WorkspaceFeatureFlags;
 use App\OpenCode\Business\Workspace\UseCase\PoluchitSsylkuFajlaHodaWorkspaceQuery;
 
 /**
@@ -30,7 +29,6 @@ final class PoluchitSsylkuFajlaHodaQuery
         private readonly UmeetProveryatRekvizityOpenCode $credentials,
         private readonly UmeetUpravlyatFaylamiWorkspace $files,
         private readonly ProverkaDostupaKSessii $dostup,
-        private readonly ?WorkspaceFeatureFlags $flags = null,
         private readonly ?PoluchitSsylkuFajlaHodaWorkspaceQuery $workspaceQuery = null,
     ) {
     }
@@ -43,15 +41,13 @@ final class PoluchitSsylkuFajlaHodaQuery
      */
     public function handle(PoluchitSsylkuFajlaHoda $command): array
     {
-        if ($this->flags?->chitatIzNovogoAgregata() === true && $this->workspaceQuery !== null) {
-            $legacyTurn = $this->turns->findById(trim($command->turnId));
-            $legacySession = $legacyTurn !== null
-                ? $this->sessions->findById($legacyTurn->getSessionId())
-                : null;
-
-            if ($legacyTurn === null || $legacySession?->estWorkspace() === true) {
-                return $this->workspaceQuery->handle($command);
-            }
+        // Legаси-таблица ходов обслуживает unit-сессии; workspace-ходы живут
+        // только в новом агрегате, поэтому отсутствие хода в легаси означает
+        // workspace-артефакт.
+        if ($this->workspaceQuery !== null
+            && $this->turns->findById(trim($command->turnId)) === null
+        ) {
+            return $this->workspaceQuery->handle($command);
         }
 
         $file = $this->trebovatFajl($command->turnId, $command->fileId);

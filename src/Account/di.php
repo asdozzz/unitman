@@ -44,6 +44,7 @@ use App\Account\Infra\Repository\SqlEmailVerificationCodeRepository;
 use App\Account\Infra\Repository\SqlOAuthExchangeCodeRepository;
 use App\Account\Infra\Repository\SqlOpenCodeCredentialRepository;
 use App\Account\Infra\Repository\SqlRefreshTokenRepository;
+use App\Account\Infra\Service\HmacCentrifugoConnectionTokenIssuer;
 use App\Account\Infra\Repository\SqlSocialIdentityRepository;
 use App\App\Infra\EventStore\AuthorMessageDecorator;
 use App\Utils\EventSauce\ProjectionsManager;
@@ -102,6 +103,12 @@ return function (ContainerConfigurator $configuration) {
             './Infra/OAuth/OAuthProvayderRegistry.php',
         ])
         ->public();
+
+    // Connection-токен Centrifugo подписывается тем же секретом, что получает
+    // сам Centrifugo (CENTRIFUGO_TOKEN_HMAC_SECRET_KEY). TTL — 1 час: клиент
+    // запрашивает новый токен через getToken при переподключении.
+    $services->set(HmacCentrifugoConnectionTokenIssuer::class)
+        ->args(['%env(CENTRIFUGO_SECRET)%', 3600]);
 
     $services->set(UuidGenerator::class, RamseyUuidGenerator::class);
     $services->set(RefreshTokenRepository::class, SqlRefreshTokenRepository::class);

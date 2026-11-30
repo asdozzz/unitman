@@ -117,12 +117,12 @@ final class WorkspaceControllerTest extends WebTestCase
         $id = $this->sozdat();
 
         $this->assertSame(
-            'workspace',
-            (string) $this->db->fetchOne('select tip from opencode_session where id = ?', [$id]),
+            'payments-refactor',
+            (string) $this->db->fetchOne('select name from opencode_workspace_session where id = ?', [$id]),
         );
         $this->assertSame(
             'CREATING',
-            (string) $this->db->fetchOne('select status from opencode_workspace where session_id = ?', [$id]),
+            (string) $this->db->fetchOne('select status from opencode_workspace_session where id = ?', [$id]),
         );
 
         $spisok = $this->dannye($this->zapros('GET', '/api/opencode/workspace/spisok?onlyActive=true'));
@@ -148,6 +148,52 @@ final class WorkspaceControllerTest extends WebTestCase
         $this->assertSame($this->accountId, $nashli['ownerAccountId']);
         $this->assertSame(1, $nashli['participantsCount']);
         $this->assertFalse($nashli['shared']);
+    }
+
+    /**
+     * Регрессия: workspace создаётся в одном агрегате и сразу открывается в чате.
+     *
+     * Легаси-таблиц быть не должно: единственный источник истины —
+     * `opencode_workspace_session*`. Чат (`workspace-session/sostoyanie`,
+     * `workspace-session/istoriya`) обязан отвечать без `opencode.workspace.not_found`.
+     */
+    #[Test]
+    public function sozdannyy_workspace_zhivet_v_edinom_agregate_i_chat_otkryvaetsya(): void
+    {
+        $id = $this->sozdat();
+
+        self::assertSame(
+            0,
+            (int) $this->db->fetchOne('select count(*) from opencode_session where id = ?', [$id]),
+            'Легаси-сессия не должна создаваться',
+        );
+
+        self::assertSame(
+            'payments-refactor',
+            (string) $this->db->fetchOne('select name from opencode_workspace_session where id = ?', [$id]),
+            'Workspace должен быть записан в новый агрегат',
+        );
+        self::assertSame(
+            1,
+            (int) $this->db->fetchOne(
+                'select count(*) from opencode_workspace_participant where workspace_id = ?',
+                [$id],
+            ),
+            'Владелец должен попасть в участники нового агрегата',
+        );
+
+        $state = $this->dannye($this->zapros('POST', '/api/opencode/workspace-session/sostoyanie', [
+            'workspaceId' => $id,
+        ]));
+
+        self::assertSame($id, $state['workspaceId']);
+        self::assertSame('CREATING', $state['status']);
+
+        $istoriya = $this->dannye($this->zapros('POST', '/api/opencode/workspace-session/istoriya', [
+            'workspaceId' => $id,
+        ]));
+
+        self::assertSame([], $istoriya);
     }
 
     #[Test]
@@ -210,7 +256,7 @@ final class WorkspaceControllerTest extends WebTestCase
         $this->assertSame('ARCHIVING', $sForce['status']);
         $this->assertSame(
             'stop',
-            (string) $this->db->fetchOne('select operation from opencode_workspace where session_id = ?', [$id]),
+            (string) $this->db->fetchOne('select operation from opencode_workspace_session where id = ?', [$id]),
         );
     }
 
@@ -234,7 +280,7 @@ final class WorkspaceControllerTest extends WebTestCase
         $this->assertNull($otvet['data']);
         $this->assertSame(
             'DELETING',
-            (string) $this->db->fetchOne('select status from opencode_workspace where session_id = ?', [$id]),
+            (string) $this->db->fetchOne('select status from opencode_workspace_session where id = ?', [$id]),
         );
     }
 
@@ -258,11 +304,11 @@ final class WorkspaceControllerTest extends WebTestCase
 
     private function perewestiStatus(string $id, string $status, bool $archive = false): void
     {
-        $this->db->update('opencode_workspace', ['status' => $status], ['session_id' => $id]);
+        $this->db->update('opencode_workspace_session', ['status' => $status], ['id' => $id]);
 
         if ($archive) {
             $this->db->update(
-                'opencode_session',
+                'opencode_workspace_session',
                 ['archived_at' => time(), 'archive_reason' => 'manual'],
                 ['id' => $id],
             );

@@ -18,7 +18,6 @@ use App\OpenCode\Business\Utils\OtvetyNaVoprosyOpenCode;
 use App\OpenCode\Business\Utils\ProverkaDostupaKSessii;
 use App\OpenCode\Business\Utils\PropuskHodaOpenCode;
 use App\OpenCode\Business\Utils\ZapuskatelHodaOpenCode;
-use App\OpenCode\Business\Workspace\Model\WorkspaceFeatureFlags;
 use App\OpenCode\Business\Workspace\Port\WorkspaceTurnRepository;
 use App\OpenCode\Business\Workspace\UseCase\OtvetitNaVoprosWorkspaceUseCase;
 
@@ -42,7 +41,6 @@ final class OtvetitNaVoprosUseCase
         private OpredelitelRekvizitovHodaOpenCode $rekvizity,
         private OpredelitelRezhimaAgentaHoda $rezhimyAgentov,
         private ?WorkspaceTurnRepository $workspaceTurns = null,
-        private ?WorkspaceFeatureFlags $flags = null,
         private ?OtvetitNaVoprosWorkspaceUseCase $workspaceUseCase = null,
     ) {
     }
@@ -56,8 +54,7 @@ final class OtvetitNaVoprosUseCase
 
         // Новый агрегат содержит только workspace-ходы: найденный там ход
         // однозначно означает workspace, unit-ветка не затрагивается.
-        if ($this->flags?->pisatVNoviyAgregat() === true
-            && $this->workspaceUseCase !== null
+        if ($this->workspaceUseCase !== null
             && $this->workspaceTurns?->findById($command->turnId) !== null
         ) {
             return $this->workspaceUseCase->handle(

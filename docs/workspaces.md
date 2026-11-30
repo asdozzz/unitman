@@ -758,18 +758,9 @@ create unique index if not exists mediateka_file_turn_name_uniq
   `author_display_name`; уникальность `opencode_workspace_notification`
   заменена на `(turn_id, account_id)`.
 
-Команды (все идемпотентны, легаси не пишут):
-
-```bash
-php bin/console app:opencode:workspace-migration:audit      # read-only отчёт
-php bin/console app:opencode:workspace-migration:backfill   # перенос в новый агрегат
-php bin/console app:opencode:workspace-migration:check      # гейт сверки, exit != 0 при расхождениях
-```
-
-Зеркало новых легаси-записей включается флагом
-`OPENCODE_WORKSPACE_MIRROR_WRITE=1` (по умолчанию `0`). Оно встроено в
-легаси-репозитории сессий, ходов, участников и уведомлений; ошибка зеркала
-логируется и не ломает легаси-операцию.
+Легаси-агрегат и команды миграции удалены. Единственный источник истины —
+`opencode_workspace_session*`; создание, список, состояние, чат и жизненный
+цикл работают с ним напрямую.
 | `opencode.artifact.too_many_files` | 422 |
 | `opencode.artifact.total_is_too_large` | 422 |
 
@@ -784,50 +775,18 @@ php bin/console app:opencode:workspace-migration:check      # гейт свер�
 | `opencode.artifact.preview_too_large` | 422 |
 | `opencode.artifact.content_invalid` | 422 |
 
-### 16.1 Фаза 8: cutover, contract и откат
+### 16.1 Единый агрегат
 
-Новые установки по умолчанию работают на самостоятельном агрегате:
-`OPENCODE_WORKSPACE_READ=1`, `OPENCODE_WORKSPACE_WRITE=1` в
-[`unitman/.env.dist`](.env.dist:1) и
-[`unitman-release/.env.example`](../unitman-release/.env.example:1). В
-`.env.test` флаги остаются `0`, чтобы легаси-тесты проверяли старый путь;
-новые тесты включают флаги явно.
+Флаги cutover, зеркало и команды миграции удалены вместе с легаси-агрегатом.
+Все workspace-маршруты работают с `opencode_workspace_session*`:
 
-При включённых флагах:
+- чат, состояние, история, результат и прогресс — `/api/opencode/workspace-session/*`;
+- жизненный цикл и участники — `/api/opencode/workspace/*`;
+- фоновая сверка доводит транзитные статусы через
+  `WorkspaceSessionRepository::findAktivnieVTranzite`.
 
-- чат, состояние, история, результат и прогресс обслуживаются маршрутами
-  `/api/opencode/workspace-session/*`;
-- жизненный цикл и участники остаются на `/api/opencode/workspace/*`:
-  бэкенд внутри роутит их по флагам, HTTP-контракты не меняются;
-- фоновая сверка при `WRITE=1` без зеркала доводит транзитные статусы
-  (`CREATING/STARTING/ARCHIVING/DELETING`) по
-  `WorkspaceSessionRepository::findAktivnieVTranzite`;
-- union уведомлений и участники продолжают работать при пустых легаси-таблицах.
-
-**Contract.** Команда удаляет только workspace-строки легаси и никогда не
-трогает unit-сессии, `opencode_session` unit-строки и `opencode_unit_session*`:
-
-```bash
-php bin/console app:opencode:workspace-migration:contract          # dry-run
-php bin/console app:opencode:workspace-migration:contract --force  # удаление
-```
-
-Перед удалением команда обязательно прогоняет гейт
-`app:opencode:workspace-migration:check` и проверку совместимости с
-`rollback-sync` (каждая строка нового агрегата имеет пару в легаси). При
-расхождении — exit `1` и никаких изменений. Легаси-таблицы не удаляются:
-contract очищает только строки.
-
-**Runbook отката** (до contract):
-
-1. Выставить `OPENCODE_WORKSPACE_WRITE=0` (и при необходимости
-   `OPENCODE_WORKSPACE_READ=0`), перезапустить воркеры.
-2. Выполнить
-   `php bin/console app:opencode:workspace-migration:rollback-sync --since=<cutover_ts>`
-   — новый агрегат переносится обратно в легаси, ничего не удаляя.
-3. Проверить `app:opencode:workspace-migration:check` — exit `0`.
-
-**Runbook contract** (после bake-периода и бэкапа): сначала dry-run, затем
-`--force` на копии/боевой БД. Не запускайте `--force` на dev-БД: команда
-удалит workspace-строки (unit-сессии сохранятся, но рабочее состояние
-workspace будет потеряно).
+Контрактная миграция
+[`Version20261130120000`](src/OpenCode/Migrations/Version20261130120000.php:1)
+переносит остатки в новый агрегат, удаляет workspace-строки из общих таблиц и
+дропает `opencode_workspace*`. Unit-сессии и `opencode_unit_session*`
+не затрагиваются.

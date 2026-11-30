@@ -6,18 +6,18 @@ namespace App\OpenCode\Tests\Infra\BackgroundJob;
 
 use App\BackgroundJob\Infra\Service\BackgroundJobGroup;
 use App\OpenCode\Business\Model\ProektWorkspace;
-use App\OpenCode\Business\Model\SessiyaOpenCode;
 use App\OpenCode\Business\Model\StatusWorkspace;
-use App\OpenCode\Business\Model\WorkspaceKontekst;
 use App\OpenCode\Business\Model\WorkspacePendingUpdate;
-use App\OpenCode\Business\Port\HodOpenCodeRepository;
-use App\OpenCode\Business\Port\SessiyaOpenCodeRepository;
-use App\OpenCode\Business\Port\UmeetBronirovatUniti;
+use App\OpenCode\Business\Port\UmeetProveryatRekvizityOpenCode;
 use App\OpenCode\Business\Port\UmeetUpravlyatFaylamiWorkspace;
+use App\OpenCode\Business\Port\UmeetUpravlyatProektamiWorkspace;
 use App\OpenCode\Business\Port\UmeetUpravlyatWorkspace;
 use App\OpenCode\Business\Port\UmeetVypolnyatHodOpenCode;
 use App\OpenCode\Business\Port\UuidGenerator;
-use App\OpenCode\Business\Utils\ZapuskatelHodaOpenCode;
+use App\OpenCode\Business\Utils\OpredelitelModeliHodaOpenCode;
+use App\OpenCode\Business\Workspace\Port\WorkspaceSessionRepository;
+use App\OpenCode\Business\Workspace\Port\WorkspaceTurnRepository;
+use App\OpenCode\Business\Workspace\Utils\ZapuskatelHodaWorkspace;
 use App\OpenCode\Infra\BackgroundJob\ObrabotkaWorkspace\ObrabotkaWorkspaceBackgroundJob;
 use App\OpenCode\Tests\Support\FabrikaWorkspace;
 use App\OpenCode\Tests\Support\ImitaciyaUpravleniyaFaylamiWorkspace;
@@ -25,22 +25,18 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
+/**
+ * Сверка lifecycle workspace на единственном агрегате.
+ *
+ * Легаси-репозитория в зависимостях больше нет: любой транзитный статус
+ * доводится только через `opencode_workspace_session`.
+ */
 final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
 {
     #[Test]
     public function parametri_zadachi_sootvetstvuyut_kontraktu(): void
     {
-        $job = $this->job(
-            $this->createMock(SessiyaOpenCodeRepository::class),
-            $this->createMock(UmeetUpravlyatWorkspace::class),
-            $this->launcher(
-                $this->createMock(HodOpenCodeRepository::class),
-                $this->createMock(SessiyaOpenCodeRepository::class),
-                $this->createMock(UmeetVypolnyatHodOpenCode::class),
-                $this->createMock(UmeetBronirovatUniti::class),
-            ),
-            $this->createMock(LoggerInterface::class),
-        );
+        $job = $this->job($this->createMock(WorkspaceSessionRepository::class));
 
         self::assertSame('opencode_workspace_reconcile', $job->getName());
         self::assertSame(BackgroundJobGroup::timers, $job->getGroup());
@@ -51,71 +47,49 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
     #[Test]
     public function uspeshnoe_sozdanie_perevodit_v_running_i_zapuskaet_pervyi_prompt(): void
     {
-        $creating = FabrikaWorkspace::vStatuse(StatusWorkspace::CREATING);
-        $running = FabrikaWorkspace::vStatuse(StatusWorkspace::RUNNING);
+        $creating = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::CREATING);
+        $running = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::RUNNING);
 
-        $repository = $this->createMock(SessiyaOpenCodeRepository::class);
-        $repository->expects($this->once())->method('findAktivnieWorkspace')->with(50)->willReturn([$creating]);
+        $repository = $this->createMock(WorkspaceSessionRepository::class);
         $repository->expects($this->once())
-            ->method('perevestiStatusWorkspace')
+            ->method('findAktivnieVTranzite')
+            ->with(50)
+            ->willReturn([$creating]);
+        $repository->expects($this->once())
+            ->method('perevestiStatus')
             ->with('workspace-1', [StatusWorkspace::CREATING], StatusWorkspace::RUNNING)
             ->willReturn(true);
-        $repository->method('getById')->willReturn($running);
+        $repository->method('getById')->with('workspace-1')->willReturn($running);
+        // Первый update — из запускателя хода, второй — фиксация старта промпта.
         $repository->expects($this->exactly(2))->method('update');
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
             ->willReturn(UmeetUpravlyatWorkspace::RESULT_SUCCESS);
 
-        $turnRepository = $this->createMock(HodOpenCodeRepository::class);
-        $turnRepository->method('sleduyushiiSeq')->willReturn(1);
-        $turnRepository->method('findBySessionId')->willReturn([]);
-        $turnRepository->expects($this->once())->method('save');
-
         $runner = $this->createMock(UmeetVypolnyatHodOpenCode::class);
-        $runner->expects($this->once())
-            ->method('nachatHod')
-            ->with(
-                $this->anything(),
-                'account-1',
-                'credential-1',
-                null,
-                [],
-                'Первый промпт',
-                [],
-                [],
-                $this->callback(
-                    static fn (mixed $context): bool => $context instanceof WorkspaceKontekst
-                        && $context->workspaceId === 'workspace-1'
-                        && $context->projects[0] instanceof ProektWorkspace
-                ),
-            )
-            ->willReturn('workflow-1');
-
-        $bronirovanie = $this->createMock(UmeetBronirovatUniti::class);
-        $bronirovanie->expects($this->never())->method('zahvatit');
+        $runner->expects($this->once())->method('nachatHod')->willReturn('workflow-1');
 
         $job = $this->job(
             $repository,
             $manager,
-            $this->launcher($turnRepository, $repository, $runner, $bronirovanie),
-            $this->createMock(LoggerInterface::class),
+            $this->launcher($repository, $runner),
         );
 
         self::assertTrue($job->run());
-        self::assertNotNull($running->getWorkspace()?->getInitialPromptStartedAt());
+        self::assertNotNull($running->getWorkspace()->getInitialPromptStartedAt());
     }
 
     #[Test]
     public function uspeshnaya_arhivaciya_stavit_archived_i_priznak_arhiva(): void
     {
-        $archiving = FabrikaWorkspace::vStatuse(StatusWorkspace::ARCHIVING);
-        $archived = FabrikaWorkspace::vStatuse(StatusWorkspace::ARCHIVED);
+        $archiving = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::ARCHIVING);
+        $archived = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::ARCHIVED);
 
-        $repository = $this->createMock(SessiyaOpenCodeRepository::class);
-        $repository->method('findAktivnieWorkspace')->willReturn([$archiving]);
+        $repository = $this->createMock(WorkspaceSessionRepository::class);
+        $repository->method('findAktivnieVTranzite')->willReturn([$archiving]);
         $repository->expects($this->once())
-            ->method('perevestiStatusWorkspace')
+            ->method('perevestiStatus')
             ->with('workspace-1', [StatusWorkspace::ARCHIVING], StatusWorkspace::ARCHIVED)
             ->willReturn(true);
         $repository->method('getById')->willReturn($archived);
@@ -125,17 +99,7 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
         $manager->method('poluchitRezultatOperacii')
             ->willReturn(UmeetUpravlyatWorkspace::RESULT_SUCCESS);
 
-        $job = $this->job(
-            $repository,
-            $manager,
-            $this->launcher(
-                $this->createMock(HodOpenCodeRepository::class),
-                $repository,
-                $this->createMock(UmeetVypolnyatHodOpenCode::class),
-                $this->createMock(UmeetBronirovatUniti::class),
-            ),
-            $this->createMock(LoggerInterface::class),
-        );
+        $job = $this->job($repository, $manager);
 
         self::assertTrue($job->run());
         self::assertTrue($archived->estArhiv());
@@ -144,27 +108,17 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
     #[Test]
     public function uspeshnoe_udalenie_udalyayet_zapisi_bd(): void
     {
-        $deleting = FabrikaWorkspace::vStatuse(StatusWorkspace::DELETING);
+        $deleting = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::DELETING);
 
-        $repository = $this->createMock(SessiyaOpenCodeRepository::class);
-        $repository->method('findAktivnieWorkspace')->willReturn([$deleting]);
-        $repository->expects($this->once())->method('deleteWorkspace')->with('workspace-1');
+        $repository = $this->createMock(WorkspaceSessionRepository::class);
+        $repository->method('findAktivnieVTranzite')->willReturn([$deleting]);
+        $repository->expects($this->once())->method('delete')->with('workspace-1');
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
             ->willReturn(UmeetUpravlyatWorkspace::RESULT_SUCCESS);
 
-        $job = $this->job(
-            $repository,
-            $manager,
-            $this->launcher(
-                $this->createMock(HodOpenCodeRepository::class),
-                $repository,
-                $this->createMock(UmeetVypolnyatHodOpenCode::class),
-                $this->createMock(UmeetBronirovatUniti::class),
-            ),
-            $this->createMock(LoggerInterface::class),
-        );
+        $job = $this->job($repository, $manager);
 
         self::assertTrue($job->run());
     }
@@ -172,7 +126,7 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
     #[Test]
     public function udalenie_workspace_snachala_udalyayet_artefakty(): void
     {
-        $deleting = FabrikaWorkspace::vStatuse(StatusWorkspace::DELETING);
+        $deleting = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::DELETING);
         $porjadok = [];
 
         $fayly = $this->createMock(UmeetUpravlyatFaylamiWorkspace::class);
@@ -183,40 +137,29 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
                 $porjadok[] = 'artifacts';
             });
 
-        $repository = $this->createMock(SessiyaOpenCodeRepository::class);
-        $repository->method('findAktivnieWorkspace')->willReturn([$deleting]);
+        $repository = $this->createMock(WorkspaceSessionRepository::class);
+        $repository->method('findAktivnieVTranzite')->willReturn([$deleting]);
         $repository->expects($this->once())
-            ->method('deleteWorkspace')
+            ->method('delete')
             ->with('workspace-1')
             ->willReturnCallback(static function () use (&$porjadok): void {
-                $porjadok[] = 'session';
+                $porjadok[] = 'workspace';
             });
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
             ->willReturn(UmeetUpravlyatWorkspace::RESULT_SUCCESS);
 
-        $job = $this->job(
-            $repository,
-            $manager,
-            $this->launcher(
-                $this->createMock(HodOpenCodeRepository::class),
-                $repository,
-                $this->createMock(UmeetVypolnyatHodOpenCode::class),
-                $this->createMock(UmeetBronirovatUniti::class),
-            ),
-            $this->createMock(LoggerInterface::class),
-            $fayly,
-        );
+        $job = $this->job($repository, $manager, null, $fayly);
 
         self::assertTrue($job->run());
-        self::assertSame(['artifacts', 'session'], $porjadok);
+        self::assertSame(['artifacts', 'workspace'], $porjadok);
     }
 
     #[Test]
     public function oshibka_udaleniya_artefaktov_ne_blokiruet_udalenie_sessii(): void
     {
-        $deleting = FabrikaWorkspace::vStatuse(StatusWorkspace::DELETING);
+        $deleting = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::DELETING);
 
         $fayly = $this->createMock(UmeetUpravlyatFaylamiWorkspace::class);
         $fayly->expects($this->once())
@@ -224,9 +167,9 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
             ->with('workspace-1')
             ->willThrowException(new \RuntimeException('storage down'));
 
-        $repository = $this->createMock(SessiyaOpenCodeRepository::class);
-        $repository->method('findAktivnieWorkspace')->willReturn([$deleting]);
-        $repository->expects($this->once())->method('deleteWorkspace')->with('workspace-1');
+        $repository = $this->createMock(WorkspaceSessionRepository::class);
+        $repository->method('findAktivnieVTranzite')->willReturn([$deleting]);
+        $repository->expects($this->once())->method('delete')->with('workspace-1');
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())
@@ -241,18 +184,7 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
         $manager->method('poluchitRezultatOperacii')
             ->willReturn(UmeetUpravlyatWorkspace::RESULT_SUCCESS);
 
-        $job = $this->job(
-            $repository,
-            $manager,
-            $this->launcher(
-                $this->createMock(HodOpenCodeRepository::class),
-                $repository,
-                $this->createMock(UmeetVypolnyatHodOpenCode::class),
-                $this->createMock(UmeetBronirovatUniti::class),
-            ),
-            $logger,
-            $fayly,
-        );
+        $job = $this->job($repository, $manager, null, $fayly, $logger);
 
         self::assertTrue($job->run());
     }
@@ -260,43 +192,33 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
     #[Test]
     public function oshibka_operacii_perevodit_v_error(): void
     {
-        $creating = FabrikaWorkspace::vStatuse(StatusWorkspace::CREATING);
-        $error = FabrikaWorkspace::vStatuse(StatusWorkspace::ERROR);
+        $creating = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::CREATING);
+        $error = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::ERROR);
 
-        $repository = $this->createMock(SessiyaOpenCodeRepository::class);
-        $repository->method('findAktivnieWorkspace')->willReturn([$creating]);
+        $repository = $this->createMock(WorkspaceSessionRepository::class);
+        $repository->method('findAktivnieVTranzite')->willReturn([$creating]);
         $repository->expects($this->once())
-            ->method('perevestiStatusWorkspace')
+            ->method('perevestiStatus')
             ->with('workspace-1', [StatusWorkspace::CREATING], StatusWorkspace::ERROR)
             ->willReturn(true);
-        $repository->method('getById')->willReturn($error);
+        $repository->method('getById')->with('workspace-1')->willReturn($error);
         $repository->expects($this->once())->method('update');
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
             ->willReturn(UmeetUpravlyatWorkspace::RESULT_FAILURE);
 
-        $job = $this->job(
-            $repository,
-            $manager,
-            $this->launcher(
-                $this->createMock(HodOpenCodeRepository::class),
-                $repository,
-                $this->createMock(UmeetVypolnyatHodOpenCode::class),
-                $this->createMock(UmeetBronirovatUniti::class),
-            ),
-            $this->createMock(LoggerInterface::class),
-        );
+        $job = $this->job($repository, $manager);
 
         self::assertTrue($job->run());
-        self::assertSame('opencode.workspace.operation_failed', $error->getWorkspace()?->getErrorKey());
+        self::assertSame('opencode.workspace.operation_failed', $error->getWorkspace()->getErrorKey());
     }
 
     #[Test]
     public function uspeshnoe_obnovlenie_dobavlyaet_proekty_i_otmechaet_fayly(): void
     {
-        $running = FabrikaWorkspace::vStatuse(StatusWorkspace::RUNNING);
-        $running->getWorkspace()?->otmetitStartPervogoPrompta(time());
+        $running = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::RUNNING);
+        $running->getWorkspace()->otmetitStartPervogoPrompta(time());
 
         $pending = new WorkspacePendingUpdate(
             WorkspacePendingUpdate::KIND_PROJECT_AND_FILES,
@@ -306,13 +228,13 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
             false,
         );
 
-        $repository = $this->createMock(SessiyaOpenCodeRepository::class);
-        $repository->method('findAktivnieWorkspace')->willReturn([$running]);
-        $repository->method('findWorkspaceUpdate')
+        $repository = $this->createMock(WorkspaceSessionRepository::class);
+        $repository->method('findAktivnieVTranzite')->willReturn([$running]);
+        $repository->method('findPendingUpdate')
             ->with('workspace-1')
-            ->willReturn(['workflowId' => 'wf-update', 'update' => $pending]);
+            ->willReturn(['workflowId' => 'wf-update', 'payload' => $pending->toArray()]);
         $repository->expects($this->once())->method('update');
-        $repository->expects($this->once())->method('deleteWorkspaceUpdate')->with('workspace-1');
+        $repository->expects($this->once())->method('deletePendingUpdate')->with('workspace-1');
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
@@ -320,23 +242,11 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
 
         $fayly = new ImitaciyaUpravleniyaFaylamiWorkspace();
 
-        $job = $this->job(
-            $repository,
-            $manager,
-            $this->launcher(
-                $this->createMock(HodOpenCodeRepository::class),
-                $repository,
-                $this->createMock(UmeetVypolnyatHodOpenCode::class),
-                $this->createMock(UmeetBronirovatUniti::class),
-            ),
-            $this->createMock(LoggerInterface::class),
-            $fayly,
-        );
+        $job = $this->job($repository, $manager, null, $fayly);
 
         self::assertTrue($job->run());
 
         $workspace = $running->getWorkspace();
-        self::assertNotNull($workspace);
         self::assertSame(
             ['project-1', 'project-2'],
             array_map(static fn (ProektWorkspace $project): string => $project->projectId, $workspace->getProjects()),
@@ -349,8 +259,8 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
     #[Test]
     public function oshibka_obnovleniya_otkatyvaet_fayly_i_ostavlyaet_running(): void
     {
-        $running = FabrikaWorkspace::vStatuse(StatusWorkspace::RUNNING);
-        $running->getWorkspace()?->otmetitStartPervogoPrompta(time());
+        $running = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::RUNNING);
+        $running->getWorkspace()->otmetitStartPervogoPrompta(time());
 
         $pending = new WorkspacePendingUpdate(
             WorkspacePendingUpdate::KIND_FILES,
@@ -360,13 +270,13 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
             false,
         );
 
-        $repository = $this->createMock(SessiyaOpenCodeRepository::class);
-        $repository->method('findAktivnieWorkspace')->willReturn([$running]);
-        $repository->method('findWorkspaceUpdate')
+        $repository = $this->createMock(WorkspaceSessionRepository::class);
+        $repository->method('findAktivnieVTranzite')->willReturn([$running]);
+        $repository->method('findPendingUpdate')
             ->with('workspace-1')
-            ->willReturn(['workflowId' => 'wf-update', 'update' => $pending]);
+            ->willReturn(['workflowId' => 'wf-update', 'payload' => $pending->toArray()]);
         $repository->expects($this->once())->method('update');
-        $repository->expects($this->once())->method('deleteWorkspaceUpdate')->with('workspace-1');
+        $repository->expects($this->once())->method('deletePendingUpdate')->with('workspace-1');
 
         $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
         $manager->method('poluchitRezultatOperacii')
@@ -374,23 +284,11 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
 
         $fayly = new ImitaciyaUpravleniyaFaylamiWorkspace();
 
-        $job = $this->job(
-            $repository,
-            $manager,
-            $this->launcher(
-                $this->createMock(HodOpenCodeRepository::class),
-                $repository,
-                $this->createMock(UmeetVypolnyatHodOpenCode::class),
-                $this->createMock(UmeetBronirovatUniti::class),
-            ),
-            $this->createMock(LoggerInterface::class),
-            $fayly,
-        );
+        $job = $this->job($repository, $manager, null, $fayly);
 
         self::assertTrue($job->run());
 
         $workspace = $running->getWorkspace();
-        self::assertNotNull($workspace);
         self::assertSame(StatusWorkspace::RUNNING, $workspace->getStatus());
         self::assertSame('opencode.workspace.update_failed', $workspace->getErrorKey());
         self::assertSame('', $workspace->getOperation());
@@ -399,140 +297,55 @@ final class ObrabotkaWorkspaceBackgroundJobTest extends TestCase
     }
 
     #[Test]
-    public function flagi_off_ispolzuyut_legasi_repozitorii(): void
+    public function pustaya_vyborka_ne_oshibka(): void
     {
-        $repository = $this->createMock(SessiyaOpenCodeRepository::class);
-        $repository->expects($this->once())->method('findAktivnieWorkspace')->with(50)->willReturn([]);
+        $repository = $this->createMock(WorkspaceSessionRepository::class);
+        $repository->expects($this->once())->method('findAktivnieVTranzite')->with(50)->willReturn([]);
+        $repository->expects($this->never())->method('delete');
 
-        $workspaces = $this->createMock(\App\OpenCode\Business\Workspace\Port\WorkspaceSessionRepository::class);
-        $workspaces->expects($this->never())->method('findAktivnieVTranzite');
-
-        $job = new ObrabotkaWorkspaceBackgroundJob(
-            $repository,
-            $this->createMock(UmeetUpravlyatWorkspace::class),
-            $this->launcher(
-                $this->createMock(HodOpenCodeRepository::class),
-                $repository,
-                $this->createMock(UmeetVypolnyatHodOpenCode::class),
-                $this->createMock(UmeetBronirovatUniti::class),
-            ),
-            $this->createMock(LoggerInterface::class),
-            null,
-            $workspaces,
-            new \App\OpenCode\Business\Workspace\Model\WorkspaceFeatureFlags(read: false, write: false, mirror: false),
-        );
-
-        self::assertTrue($job->run());
-    }
-
-    #[Test]
-    public function pri_write_bez_zerkala_tranzitnye_statusy_dovodyatsya_na_novom_agregate(): void
-    {
-        $creating = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::CREATING);
-        $running = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::RUNNING);
-
-        $legacyRepository = $this->createMock(SessiyaOpenCodeRepository::class);
-        $legacyRepository->expects($this->never())->method('findAktivnieWorkspace');
-
-        $workspaces = $this->createMock(\App\OpenCode\Business\Workspace\Port\WorkspaceSessionRepository::class);
-        $workspaces->expects($this->once())->method('findAktivnieVTranzite')->with(50)->willReturn([$creating]);
-        $workspaces->expects($this->once())
-            ->method('perevestiStatus')
-            ->with('workspace-1', [StatusWorkspace::CREATING], StatusWorkspace::RUNNING)
-            ->willReturn(true);
-        $workspaces->expects($this->once())->method('getById')->with('workspace-1')->willReturn($running);
-
-        $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
-        $manager->method('poluchitRezultatOperacii')
-            ->willReturn(UmeetUpravlyatWorkspace::RESULT_SUCCESS);
-
-        $job = new ObrabotkaWorkspaceBackgroundJob(
-            $legacyRepository,
-            $manager,
-            $this->launcher(
-                $this->createMock(HodOpenCodeRepository::class),
-                $legacyRepository,
-                $this->createMock(UmeetVypolnyatHodOpenCode::class),
-                $this->createMock(UmeetBronirovatUniti::class),
-            ),
-            $this->createMock(LoggerInterface::class),
-            null,
-            $workspaces,
-            new \App\OpenCode\Business\Workspace\Model\WorkspaceFeatureFlags(read: true, write: true, mirror: false),
-        );
-
-        self::assertTrue($job->run());
-    }
-
-    #[Test]
-    public function pri_write_bez_zerkala_udalenie_udalyayet_noviy_agregat(): void
-    {
-        $deleting = FabrikaWorkspace::workspaceSessionVStatuse(StatusWorkspace::DELETING);
-
-        $legacyRepository = $this->createMock(SessiyaOpenCodeRepository::class);
-        $legacyRepository->expects($this->never())->method('findAktivnieWorkspace');
-
-        $workspaces = $this->createMock(\App\OpenCode\Business\Workspace\Port\WorkspaceSessionRepository::class);
-        $workspaces->method('findAktivnieVTranzite')->willReturn([$deleting]);
-        $workspaces->expects($this->once())->method('delete')->with('workspace-1');
-
-        $manager = $this->createMock(UmeetUpravlyatWorkspace::class);
-        $manager->method('poluchitRezultatOperacii')
-            ->willReturn(UmeetUpravlyatWorkspace::RESULT_SUCCESS);
-
-        $job = new ObrabotkaWorkspaceBackgroundJob(
-            $legacyRepository,
-            $manager,
-            $this->launcher(
-                $this->createMock(HodOpenCodeRepository::class),
-                $legacyRepository,
-                $this->createMock(UmeetVypolnyatHodOpenCode::class),
-                $this->createMock(UmeetBronirovatUniti::class),
-            ),
-            $this->createMock(LoggerInterface::class),
-            null,
-            $workspaces,
-            new \App\OpenCode\Business\Workspace\Model\WorkspaceFeatureFlags(read: true, write: true, mirror: false),
-        );
-
-        self::assertTrue($job->run());
+        self::assertTrue($this->job($repository)->run());
     }
 
     private function job(
-        SessiyaOpenCodeRepository $repository,
-        UmeetUpravlyatWorkspace $manager,
-        ZapuskatelHodaOpenCode $launcher,
-        LoggerInterface $logger,
+        WorkspaceSessionRepository $repository,
+        ?UmeetUpravlyatWorkspace $manager = null,
+        ?ZapuskatelHodaWorkspace $launcher = null,
         ?UmeetUpravlyatFaylamiWorkspace $fayly = null,
+        ?LoggerInterface $logger = null,
     ): ObrabotkaWorkspaceBackgroundJob {
-        return new ObrabotkaWorkspaceBackgroundJob($repository, $manager, $launcher, $logger, $fayly);
+        return new ObrabotkaWorkspaceBackgroundJob(
+            $repository,
+            $manager ?? $this->createMock(UmeetUpravlyatWorkspace::class),
+            $logger ?? $this->createMock(LoggerInterface::class),
+            $fayly,
+            $launcher,
+        );
     }
 
     private function launcher(
-        HodOpenCodeRepository $turnRepository,
-        SessiyaOpenCodeRepository $sessionRepository,
+        WorkspaceSessionRepository $workspaces,
         UmeetVypolnyatHodOpenCode $runner,
-        UmeetBronirovatUniti $bronirovanie,
-    ): ZapuskatelHodaOpenCode {
+    ): ZapuskatelHodaWorkspace {
         $uuid = $this->createMock(UuidGenerator::class);
         $uuid->method('makeGuid')->willReturnOnConsecutiveCalls('turn-1', 'workflow-1');
 
-        $credentials = $this->createMock(\App\OpenCode\Business\Port\UmeetProveryatRekvizityOpenCode::class);
+        $credentials = $this->createMock(UmeetProveryatRekvizityOpenCode::class);
         $credentials->method('razreshitModel')->willReturn('default-model');
 
-        $projectami = $this->createMock(\App\OpenCode\Business\Port\UmeetUpravlyatProektamiWorkspace::class);
+        $projectami = $this->createMock(UmeetUpravlyatProektamiWorkspace::class);
         $projectami->method('estDostupKProektam')->willReturn(true);
 
-        return new ZapuskatelHodaOpenCode(
-            $turnRepository,
-            $sessionRepository,
+        $turns = $this->createMock(WorkspaceTurnRepository::class);
+        $turns->method('sleduyushiiSeq')->willReturn(1);
+        $turns->method('findBySessionId')->willReturn([]);
+        $turns->expects($this->once())->method('save');
+
+        return new ZapuskatelHodaWorkspace(
+            $turns,
+            $workspaces,
             $runner,
             $uuid,
-            $bronirovanie,
-            $this->createMock(\App\OpenCode\Business\Port\UmeetUpravlyatUnitami::class),
-            $this->createMock(\App\OpenCode\Business\Port\UmeetPoluchatTokenRedaktirovaniyaUnita::class),
-            new \App\OpenCode\Business\Utils\OpredelitelRezhimaHodaOpenCode(),
-            new \App\OpenCode\Business\Utils\OpredelitelModeliHodaOpenCode($credentials),
+            new OpredelitelModeliHodaOpenCode($credentials),
             $projectami,
         );
     }

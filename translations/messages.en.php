@@ -630,6 +630,7 @@ return [
         'ne_zapushen' => 'The unit is not running',
         'not_found' => 'The unit was not found',
         'podgotovka_ne_nachalas' => 'The preparation has not started',
+        'podgotovka_ne_zavershena' => 'The unit is not prepared: run preparation first',
         'podgotovka_uge_bila' => 'The unit has already been prepared',
         'project_is_disabled' => 'The project is disabled',
         'project_not_found' => 'The project was not found',

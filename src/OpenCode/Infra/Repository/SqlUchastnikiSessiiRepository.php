@@ -7,23 +7,18 @@ namespace App\OpenCode\Infra\Repository;
 use App\OpenCode\Business\Model\RolUchastnikaSessii;
 use App\OpenCode\Business\Model\UchastnikSessii;
 use App\OpenCode\Business\Port\UchastnikiSessiiRepository;
-use App\OpenCode\Business\Workspace\Port\WorkspaceMirror;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\ParameterType;
-use Psr\Log\LoggerInterface;
 
 final class SqlUchastnikiSessiiRepository implements UchastnikiSessiiRepository
 {
     private const TABLE = 'opencode_session_participant';
 
-    public function __construct(
-        private readonly Connection $connection,
-        private readonly ?WorkspaceMirror $mirror = null,
-        private readonly ?LoggerInterface $logger = null,
-    ) {
+    public function __construct(private readonly Connection $connection)
+    {
     }
 
     public function findBySessionId(string $sessionId): array
@@ -142,11 +137,6 @@ final class SqlUchastnikiSessiiRepository implements UchastnikiSessiiRepository
         } catch (ForeignKeyConstraintViolationException) {
             throw new \DomainException('opencode.session.not_found');
         }
-
-        $this->zerkalit(static fn (WorkspaceMirror $mirror) => $mirror->zerkalitUchastnika(
-            $uchastnik->getSessionId(),
-            $uchastnik->getAccountId(),
-        ));
     }
 
     public function udalit(UchastnikSessii $uchastnik): void
@@ -164,29 +154,6 @@ final class SqlUchastnikiSessiiRepository implements UchastnikiSessiiRepository
                 'account_id' => ParameterType::STRING,
             ],
         );
-
-        $this->zerkalit(static fn (WorkspaceMirror $mirror) => $mirror->udalitUchastnika(
-            $uchastnik->getSessionId(),
-            $uchastnik->getAccountId(),
-        ));
-    }
-
-    /**
-     * Best-effort зеркало: ошибка не должна ломать легаси-операцию.
-     */
-    private function zerkalit(callable $deistvie): void
-    {
-        if ($this->mirror === null || !$this->mirror->isEnabled()) {
-            return;
-        }
-
-        try {
-            $deistvie($this->mirror);
-        } catch (\Throwable $exception) {
-            $this->logger?->error('opencode.workspace.mirror_failed', [
-                'error' => $exception->getMessage(),
-            ]);
-        }
     }
 
     /**

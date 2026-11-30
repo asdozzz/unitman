@@ -10,10 +10,7 @@ use App\OpenCode\Business\Command\PoluchitUchastnikov;
 use App\OpenCode\Business\Command\UdalitUchastnika;
 use App\OpenCode\Business\Model\RolUchastnikaSessii;
 use App\OpenCode\Business\Model\UchastnikSessii;
-use App\OpenCode\Business\Port\SessiyaOpenCodeRepository;
 use App\OpenCode\Business\Port\UmeetProveryatRekvizityOpenCode;
-use App\OpenCode\Business\UseCase\DobavitUchastnikaUseCase;
-use App\OpenCode\Business\Workspace\Model\WorkspaceFeatureFlags;
 use App\OpenCode\Business\Workspace\Model\WorkspaceSession;
 use App\OpenCode\Business\Workspace\Port\WorkspaceSessionRepository;
 use App\OpenCode\Business\Workspace\UseCase\DobavitUchastnikaVWorkspaceSessiiUseCase;
@@ -152,58 +149,6 @@ final class WorkspaceParticipantsUseCaseTest extends TestCase
 
         $this->assertNull($uchastniki->find('workspace-1', 'acc-2'));
         $this->assertSame('acc-2', $uchastniki->udalennyi?->getAccountId());
-    }
-
-    #[Test]
-    public function pri_vklyuchennom_write_legasi_router_delegiruet_novomu_agregatu(): void
-    {
-        $uchastniki = new InMemoryWorkspaceParticipantsRepository();
-
-        $legacyRepository = $this->createMock(SessiyaOpenCodeRepository::class);
-        $legacyRepository->expects($this->never())->method('getById');
-
-        $useCase = new DobavitUchastnikaUseCase(
-            $legacyRepository,
-            $this->createMock(\App\OpenCode\Business\Port\UchastnikiSessiiRepository::class),
-            $this->credentials('account-1'),
-            $this->projectami(),
-            new \App\OpenCode\Business\Utils\ProverkaDostupaKSessii(
-                new \App\OpenCode\Tests\Support\InMemoryUchastnikiSessiiRepository(),
-            ),
-            new WorkspaceFeatureFlags(read: true, write: true),
-            $this->dobavitUseCase($uchastniki, 'account-1'),
-        );
-
-        $useCase->handle(new DobavitUchastnika('workspace-1', 'acc-2', 'viewer'));
-
-        $this->assertNotNull($uchastniki->find('workspace-1', 'acc-2'));
-    }
-
-    #[Test]
-    public function pri_vyklyuchennyh_flagah_rabotaet_legasi_put(): void
-    {
-        $uchastniki = new InMemoryWorkspaceParticipantsRepository();
-        $newUseCase = $this->dobavitUseCase($uchastniki, 'account-1');
-
-        $this->expectException(\DomainException::class);
-        $this->expectExceptionMessage('opencode.workspace.not_found');
-
-        $legacyRepository = $this->createMock(SessiyaOpenCodeRepository::class);
-        $legacyRepository->method('getById')->willThrowException(
-            new \DomainException('opencode.workspace.not_found'),
-        );
-
-        (new DobavitUchastnikaUseCase(
-            $legacyRepository,
-            $this->createMock(\App\OpenCode\Business\Port\UchastnikiSessiiRepository::class),
-            $this->credentials('account-1'),
-            $this->projectami(),
-            new \App\OpenCode\Business\Utils\ProverkaDostupaKSessii(
-                new \App\OpenCode\Tests\Support\InMemoryUchastnikiSessiiRepository(),
-            ),
-            new WorkspaceFeatureFlags(read: false, write: false),
-            $newUseCase,
-        ))->handle(new DobavitUchastnika('workspace-1', 'acc-2', 'viewer'));
     }
 
     private function dobavitUseCase(

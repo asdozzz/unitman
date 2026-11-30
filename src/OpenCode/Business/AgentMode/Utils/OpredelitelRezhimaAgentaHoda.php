@@ -30,8 +30,15 @@ final class OpredelitelRezhimaAgentaHoda
         ?string $sessionModeId = null,
     ): RezhimAgentaHoda {
         $modes = $this->rezhimy->findDostupnye($accountId);
+        $requested = $this->normalize($requestedModeId);
 
         if ($modes === []) {
+            // Явно запрошенный недоступный (в том числе чужой личный) мод
+            // неотличим от несуществующего и обязан давать ошибку.
+            if ($requested !== null) {
+                throw new \DomainException('opencode.agent_mode.not_found');
+            }
+
             return RezhimAgentaHoda::bezRezhima();
         }
 
@@ -42,7 +49,6 @@ final class OpredelitelRezhimaAgentaHoda
         }
 
         $nastroyki = $this->rezhimy->findNastroyki($accountId);
-        $requested = $this->normalize($requestedModeId);
 
         if ($requested !== null) {
             if (!isset($poId[$requested])) {

@@ -626,6 +626,7 @@ return [
         'ne_zapushen' => 'Юнит не запущен',
         'not_found' => 'Юнит не найден',
         'podgotovka_ne_nachalas' => 'Подготовка не начата',
+        'podgotovka_ne_zavershena' => 'Юнит не подготовлен: сначала выполните подготовку',
         'podgotovka_uge_bila' => 'Юнит уже был подготовлен',
         'project_is_disabled' => 'Проект отключен',
         'project_not_found' => 'Проект не найден',

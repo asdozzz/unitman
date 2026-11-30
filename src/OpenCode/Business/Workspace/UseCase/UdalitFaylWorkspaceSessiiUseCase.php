@@ -2,26 +2,28 @@
 
 declare(strict_types=1);
 
-namespace App\OpenCode\Business\UseCase;
+namespace App\OpenCode\Business\Workspace\UseCase;
 
 use App\OpenCode\Business\Command\UdalitFaylWorkspace;
-use App\OpenCode\Business\Model\SessiyaOpenCode;
 use App\OpenCode\Business\Model\StatusWorkspace;
 use App\OpenCode\Business\Model\Workspace;
 use App\OpenCode\Business\Model\WorkspacePendingUpdate;
-use App\OpenCode\Business\Port\SessiyaOpenCodeRepository;
+use App\OpenCode\Business\Port\UmeetProveryatRekvizityOpenCode;
 use App\OpenCode\Business\Port\UmeetUpravlyatFaylamiWorkspace;
 use App\OpenCode\Business\Port\UmeetUpravlyatWorkspace;
+use App\OpenCode\Business\Workspace\Port\WorkspaceSessionRepository;
 
 /**
- * Удаление файла workspace.
+ * Удаление файла workspace на самостоятельном агрегате.
  *
- * Метаданные удаляются только после успешного удаления файла из контейнера.
+ * Поведение совпадает с прежним путём: файл удаляется из контейнера только
+ * через операцию обновления Runner, метаданные удаляются после её успеха.
  */
-final class UdalitFaylWorkspaceUseCase
+final class UdalitFaylWorkspaceSessiiUseCase
 {
     public function __construct(
-        private readonly SessiyaOpenCodeRepository $sessionRepository,
+        private readonly WorkspaceSessionRepository $workspaces,
+        private readonly UmeetProveryatRekvizityOpenCode $credentials,
         private readonly UmeetUpravlyatFaylamiWorkspace $fayly,
         private readonly UmeetUpravlyatWorkspace $workspaceManager,
     ) {
@@ -29,24 +31,27 @@ final class UdalitFaylWorkspaceUseCase
 
     public function handle(UdalitFaylWorkspace $command): void
     {
-        $session = $this->sessionRepository->getById(trim($command->workspaceId));
-        $workspace = $this->trebovatWorkspace($session);
+        $this->credentials->tekuschiiAccountId();
+
+        $workspace = $this->workspaces->getById(trim($command->workspaceId));
+        $state = $workspace->getWorkspace();
         $fileId = trim($command->fileId);
 
         if ($fileId === '') {
             throw new \DomainException('mediateka.file.not_found');
         }
 
-        if ($workspace->getStatus() !== StatusWorkspace::RUNNING) {
+        if ($state->getStatus() !== StatusWorkspace::RUNNING) {
             throw new \DomainException('opencode.workspace.not_running');
         }
 
-        if ($this->sessionRepository->findWorkspaceUpdate($session->getId()) !== null) {
+        if ($this->workspaces->findPendingUpdate($workspace->getId()) !== null) {
             throw new \DomainException('opencode.workspace.update_in_progress');
         }
 
         $target = null;
-        foreach ($this->fayly->poluchitFayly($session->getId()) as $file) {
+
+        foreach ($this->fayly->poluchitFayly($workspace->getId()) as $file) {
             if ($file->fileId === $fileId) {
                 $target = $file;
                 break;
@@ -62,24 +67,18 @@ final class UdalitFaylWorkspaceUseCase
             [],
             [],
             [['fileId' => $target->fileId, 'name' => $target->name]],
-            $workspace->isReadOnly(),
+            $state->isReadOnly(),
         );
 
-        $workflowId = $this->workspaceManager->obnovit($session, $pending);
+        $workflowId = $this->workspaceManager->obnovit($workspace, $pending);
 
-        $this->sessionRepository->saveWorkspaceUpdate($session->getId(), $workflowId, $pending);
+        $this->workspaces->savePendingUpdate(
+            $workspace->getId(),
+            $workflowId,
+            $pending->toArray(),
+            time(),
+        );
         $workspace->zapomnitOperaciyu(Workspace::OPERATION_UPDATE, $workflowId, time());
-        $this->sessionRepository->update($session);
-    }
-
-    private function trebovatWorkspace(SessiyaOpenCode $session): Workspace
-    {
-        $workspace = $session->getWorkspace();
-
-        if (!$session->estWorkspace() || $workspace === null) {
-            throw new \DomainException('opencode.workspace.not_found');
-        }
-
-        return $workspace;
+        $this->workspaces->update($workspace);
     }
 }

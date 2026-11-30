@@ -12,7 +12,6 @@ use App\OpenCode\Business\Port\SessiyaOpenCodeRepository;
 use App\OpenCode\Business\Port\UmeetProveryatRekvizityOpenCode;
 use App\OpenCode\Business\Port\UmeetVypolnyatHodOpenCode;
 use App\OpenCode\Business\Utils\ProverkaDostupaKSessii;
-use App\OpenCode\Business\Workspace\Model\WorkspaceFeatureFlags;
 use App\OpenCode\Business\Workspace\UseCase\PoluchitProgressHodaWorkspaceQuery;
 
 /**
@@ -30,7 +29,6 @@ final class PoluchitProgressHodaQuery
         private UmeetProveryatRekvizityOpenCode $credentials,
         private UmeetVypolnyatHodOpenCode $runner,
         private ProverkaDostupaKSessii $dostup,
-        private ?WorkspaceFeatureFlags $flags = null,
         private ?PoluchitProgressHodaWorkspaceQuery $workspaceQuery = null,
     ) {
     }
@@ -42,7 +40,7 @@ final class PoluchitProgressHodaQuery
     {
         $accountId = $this->credentials->tekuschiiAccountId();
 
-        if ($this->flags?->chitatIzNovogoAgregata() === true && $this->workspaceQuery !== null) {
+        if ($this->workspaceQuery !== null) {
             $legacyTurn = $this->turnRepository->findById($command->turnId);
             $legacySession = $legacyTurn !== null
                 ? $this->sessionRepository->findById($legacyTurn->getSessionId())

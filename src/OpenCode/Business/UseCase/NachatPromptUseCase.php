@@ -14,7 +14,6 @@ use App\OpenCode\Business\Port\UmeetProveryatRekvizityOpenCode;
 use App\OpenCode\Business\Port\UmeetVypolnyatHodOpenCode;
 use App\OpenCode\Business\ReadModel\RezultatZapuskaHoda;
 use App\OpenCode\Business\Utils\OpredelitelRekvizitovHodaOpenCode;
-use App\OpenCode\Business\Workspace\Model\WorkspaceFeatureFlags;
 use App\OpenCode\Business\Workspace\UseCase\NachatPromptWorkspaceUseCase;
 use App\OpenCode\Business\Utils\ProverkaDostupaKSessii;
 use App\OpenCode\Business\Utils\PropuskHodaOpenCode;
@@ -38,7 +37,6 @@ final class NachatPromptUseCase
         private ProverkaDostupaKSessii $dostup,
         private OpredelitelRekvizitovHodaOpenCode $rekvizity,
         private OpredelitelRezhimaAgentaHoda $rezhimyAgentov,
-        private ?WorkspaceFeatureFlags $flags = null,
         private ?NachatPromptWorkspaceUseCase $workspaceUseCase = null,
     ) {
     }
@@ -49,11 +47,8 @@ final class NachatPromptUseCase
 
         $session = $this->sessionRepository->getById($command->sessionId);
 
-        // Unit-сессии новый агрегат не затрагивает ни при каких флагах.
-        if ($session->estWorkspace()
-            && $this->flags?->pisatVNoviyAgregat() === true
-            && $this->workspaceUseCase !== null
-        ) {
+        // Unit-сессии новый агрегат не затрагивает.
+        if ($session->estWorkspace() && $this->workspaceUseCase !== null) {
             return $this->workspaceUseCase->handle(
                 $session->getId(),
                 $command->text,

@@ -2145,7 +2145,7 @@ nelmio_api_doc:
                     properties:
                         ssylka:
                             type: string
-                            description: Полный URL редактора либо подписанный токен режима
+                            description: Полный URL редактора с подписанным токеном режима (всегда абсолютный)
                         redaktorMode:
                             type: string
                             enum: [view, edit, locked]

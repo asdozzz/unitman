@@ -13,7 +13,6 @@ use App\OpenCode\Business\Port\UmeetProveryatRekvizityOpenCode;
 use App\OpenCode\Business\Port\UmeetVypolnyatHodOpenCode;
 use App\OpenCode\Business\ReadModel\HodOpenCodeReadModel;
 use App\OpenCode\Business\Utils\ProverkaDostupaKSessii;
-use App\OpenCode\Business\Workspace\Model\WorkspaceFeatureFlags;
 use App\OpenCode\Business\Workspace\UseCase\PoluchitIstoriyuWorkspaceQuery;
 
 /**
@@ -28,7 +27,6 @@ final class PoluchitIstoriyuSessiiQuery
         private UmeetProveryatRekvizityOpenCode $credentials,
         private UmeetVypolnyatHodOpenCode $runner,
         private ProverkaDostupaKSessii $dostup,
-        private ?WorkspaceFeatureFlags $flags = null,
         private ?PoluchitIstoriyuWorkspaceQuery $workspaceQuery = null,
     ) {
     }
@@ -46,10 +44,7 @@ final class PoluchitIstoriyuSessiiQuery
 
         $session = $this->sessionRepository->getById($command->sessionId);
 
-        if ($session->estWorkspace()
-            && $this->flags?->chitatIzNovogoAgregata() === true
-            && $this->workspaceQuery !== null
-        ) {
+        if ($session->estWorkspace() && $this->workspaceQuery !== null) {
             return $this->workspaceQuery->handle($session->getId());
         }
 

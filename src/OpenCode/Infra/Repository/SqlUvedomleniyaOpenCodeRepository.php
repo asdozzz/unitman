@@ -6,21 +6,16 @@ namespace App\OpenCode\Infra\Repository;
 
 use App\OpenCode\Business\Port\UvedomleniyaOpenCodeRepository;
 use App\OpenCode\Business\ReadModel\UvedomlenieONovomSoobsheniiOpenCode;
-use App\OpenCode\Business\Workspace\Port\WorkspaceMirror;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
-use Psr\Log\LoggerInterface;
 
 final class SqlUvedomleniyaOpenCodeRepository implements UvedomleniyaOpenCodeRepository
 {
     private const TABLE = 'opencode_notification';
 
-    public function __construct(
-        private Connection $connection,
-        private ?WorkspaceMirror $mirror = null,
-        private ?LoggerInterface $logger = null,
-    ) {
+    public function __construct(private Connection $connection)
+    {
     }
 
     public function save(UvedomlenieONovomSoobsheniiOpenCode $notification): bool
@@ -58,12 +53,6 @@ final class SqlUvedomleniyaOpenCodeRepository implements UvedomleniyaOpenCodeRep
                 'created_at' => ParameterType::INTEGER,
             ]
         );
-
-        if ($affected > 0) {
-            $this->zerkalit(static fn (WorkspaceMirror $mirror) => $mirror->zerkalitUvedomlenie(
-                $notification->id
-            ));
-        }
 
         return $affected > 0;
     }
@@ -145,29 +134,7 @@ final class SqlUvedomleniyaOpenCodeRepository implements UvedomleniyaOpenCodeRep
             ]
         );
 
-        if ($ids !== []) {
-            $this->zerkalit(static fn (WorkspaceMirror $mirror) => $mirror->zerkalitProchitannost($ids));
-        }
-
         return $ids;
-    }
-
-    /**
-     * Best-effort зеркало: ошибка не должна ломать легаси-операцию.
-     */
-    private function zerkalit(callable $deistvie): void
-    {
-        if ($this->mirror === null || !$this->mirror->isEnabled()) {
-            return;
-        }
-
-        try {
-            $deistvie($this->mirror);
-        } catch (\Throwable $exception) {
-            $this->logger?->error('opencode.workspace.mirror_failed', [
-                'error' => $exception->getMessage(),
-            ]);
-        }
     }
 
     /**

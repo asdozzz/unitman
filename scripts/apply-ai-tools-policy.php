@@ -57,6 +57,9 @@ function ai_excluded_prefixes(): array
         '/api/login',
         '/api/account/login',
         '/api/account/refreshToken',
+        // Connection-токен Centrifugo — секрет транспорта: ответ содержит
+        // поле `token`, а AI-инструментам такие операции недоступны.
+        '/api/account/centrifugoToken',
         '/api/account/logout',
         '/api/account/requestRegistration',
         '/api/account/verifyEmail',

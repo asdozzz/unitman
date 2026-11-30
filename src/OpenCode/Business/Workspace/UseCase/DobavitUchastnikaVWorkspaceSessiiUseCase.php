@@ -9,7 +9,6 @@ use App\OpenCode\Business\Model\RolUchastnikaSessii;
 use App\OpenCode\Business\Model\UchastnikSessii;
 use App\OpenCode\Business\Port\UmeetProveryatRekvizityOpenCode;
 use App\OpenCode\Business\Port\UmeetUpravlyatProektamiWorkspace;
-use App\OpenCode\Business\UseCase\DobavitUchastnikaUseCase;
 use App\OpenCode\Business\Workspace\Port\WorkspaceParticipantsRepository;
 use App\OpenCode\Business\Workspace\Port\WorkspaceSessionRepository;
 use App\OpenCode\Business\Workspace\Utils\ProverkaDostupaWorkspaceSessii;
@@ -22,6 +21,9 @@ use App\OpenCode\Business\Workspace\Utils\ProverkaDostupaWorkspaceSessii;
  */
 final class DobavitUchastnikaVWorkspaceSessiiUseCase
 {
+    /** Максимум участников workspace (владелец + приглашённые). */
+    public const MAX_UCHASTNIKOV = 20;
+
     public function __construct(
         private readonly WorkspaceSessionRepository $workspaces,
         private readonly WorkspaceParticipantsRepository $uchastniki,
@@ -59,7 +61,7 @@ final class DobavitUchastnikaVWorkspaceSessiiUseCase
         }
 
         if (count($this->uchastniki->findByWorkspaceId($workspace->getId()))
-            >= DobavitUchastnikaUseCase::MAX_UCHASTNIKOV) {
+            >= self::MAX_UCHASTNIKOV) {
             throw new \DomainException('opencode.participant.limit_exceeded');
         }
 

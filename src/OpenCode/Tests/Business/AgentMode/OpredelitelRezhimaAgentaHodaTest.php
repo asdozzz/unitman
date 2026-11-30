@@ -6,6 +6,7 @@ namespace App\OpenCode\Tests\Business\AgentMode;
 
 use App\OpenCode\Business\AgentMode\Model\AgentMode;
 use App\OpenCode\Business\AgentMode\Utils\OpredelitelRezhimaAgentaHoda;
+use App\OpenCode\Tests\Support\FabrikaWorkspace;
 use App\OpenCode\Tests\Support\InMemoryAgentModeRepository;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -68,7 +69,12 @@ final class OpredelitelRezhimaAgentaHodaTest extends TestCase
         $repo = new InMemoryAgentModeRepository();
         $repo->save($this->mode('mode-build', 'build', 'Build', true, null));
         $repo->save($this->mode('mode-plan', 'plan', 'Plan', true, null, AgentMode::ACCESS_PLAN));
-        $repo->saveDefault('acc-1', OpredelitelRezhimaAgentaHoda::CHAT_WORKSPACE, 'mode-plan');
+        $repo->saveDefault(
+            'acc-1',
+            OpredelitelRezhimaAgentaHoda::CHAT_WORKSPACE,
+            'mode-plan',
+            FabrikaWorkspace::NOW,
+        );
 
         $rezultat = (new OpredelitelRezhimaAgentaHoda($repo))->opredelit(
             'acc-1',

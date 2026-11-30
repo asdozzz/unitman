@@ -17,17 +17,17 @@ use App\OpenCode\Business\Command\UdalitWorkspace;
 use App\OpenCode\Business\Command\VosstanovitWorkspace;
 use App\OpenCode\Business\ReadModel\WorkspaceReadModel;
 use App\OpenCode\Business\ReadModel\WorkspaceUnitReadModel;
-use App\OpenCode\Business\UseCase\ArhivirovatWorkspaceUseCase;
-use App\OpenCode\Business\UseCase\DobavitProektyVWorkspaceUseCase;
-use App\OpenCode\Business\UseCase\PoluchitSostoyanieWorkspaceQuery;
-use App\OpenCode\Business\UseCase\PoluchitSpisokWorkspaceQuery;
-use App\OpenCode\Business\UseCase\PoluchitSsylkuWorkspaceQuery;
-use App\OpenCode\Business\UseCase\PrikrepitFaylyKWorkspaceUseCase;
-use App\OpenCode\Business\UseCase\SozdatUnitiWorkspaceUseCase;
-use App\OpenCode\Business\UseCase\SozdatWorkspaceUseCase;
-use App\OpenCode\Business\UseCase\UdalitFaylWorkspaceUseCase;
-use App\OpenCode\Business\UseCase\UdalitWorkspaceUseCase;
-use App\OpenCode\Business\UseCase\VosstanovitWorkspaceUseCase;
+use App\OpenCode\Business\Workspace\UseCase\ArhivirovatWorkspaceSessiiUseCase;
+use App\OpenCode\Business\Workspace\UseCase\DobavitProektyVWorkspaceSessiiUseCase;
+use App\OpenCode\Business\Workspace\UseCase\PoluchitSostoyanieWorkspaceSessiiQuery;
+use App\OpenCode\Business\Workspace\UseCase\PoluchitSpisokWorkspaceSessiiQuery;
+use App\OpenCode\Business\Workspace\UseCase\PoluchitSsylkuWorkspaceSessiiQuery;
+use App\OpenCode\Business\Workspace\UseCase\PrikrepitFaylyKWorkspaceSessiiUseCase;
+use App\OpenCode\Business\Workspace\UseCase\SozdatUnitiWorkspaceSessiiUseCase;
+use App\OpenCode\Business\Workspace\UseCase\SozdatWorkspaceSessiiUseCase;
+use App\OpenCode\Business\Workspace\UseCase\UdalitFaylWorkspaceSessiiUseCase;
+use App\OpenCode\Business\Workspace\UseCase\UdalitWorkspaceSessiiUseCase;
+use App\OpenCode\Business\Workspace\UseCase\VosstanovitWorkspaceSessiiUseCase;
 use App\Utils\Model\Reponse\Response;
 use OpenApi\Attributes as OA;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -85,11 +85,11 @@ final class WorkspaceController extends AbstractController
     #[Route('/sozdat', methods: ['POST'])]
     function sozdat(
         SozdatWorkspace $command,
-        SozdatWorkspaceUseCase $useCase,
-        PoluchitSostoyanieWorkspaceQuery $stateQuery,
+        SozdatWorkspaceSessiiUseCase $useCase,
+        PoluchitSostoyanieWorkspaceSessiiQuery $stateQuery,
     ): HttpResponse {
         $id = $useCase->handle($command);
-        $state = $stateQuery->handle(new PoluchitSostoyanieWorkspace($id));
+        $state = $stateQuery->handleReadModel($id);
 
         return $this->json(Response::success(['id' => $id, 'status' => $state->status]));
     }
@@ -133,7 +133,7 @@ final class WorkspaceController extends AbstractController
     #[Route('/sozdatUniti', methods: ['POST'])]
     function sozdatUniti(
         SozdatUnitiWorkspace $command,
-        SozdatUnitiWorkspaceUseCase $useCase,
+        SozdatUnitiWorkspaceSessiiUseCase $useCase,
     ): HttpResponse {
         $units = $useCase->handle($command);
 
@@ -162,7 +162,7 @@ final class WorkspaceController extends AbstractController
     #[Route('/dobavitProekt', methods: ['POST'])]
     function dobavitProekt(
         DobavitProektyVWorkspace $command,
-        DobavitProektyVWorkspaceUseCase $useCase,
+        DobavitProektyVWorkspaceSessiiUseCase $useCase,
     ): HttpResponse {
         $useCase->handle($command);
 
@@ -186,7 +186,7 @@ final class WorkspaceController extends AbstractController
     #[Route('/fayly/prikrepit', methods: ['POST'])]
     function prikrepitFayly(
         PrikrepitFaylyKWorkspace $command,
-        PrikrepitFaylyKWorkspaceUseCase $useCase,
+        PrikrepitFaylyKWorkspaceSessiiUseCase $useCase,
     ): HttpResponse {
         $useCase->handle($command);
 
@@ -210,7 +210,7 @@ final class WorkspaceController extends AbstractController
     #[Route('/fayly/udalit', methods: ['POST'])]
     function udalitFayl(
         UdalitFaylWorkspace $command,
-        UdalitFaylWorkspaceUseCase $useCase,
+        UdalitFaylWorkspaceSessiiUseCase $useCase,
     ): HttpResponse {
         $useCase->handle($command);
 
@@ -259,7 +259,7 @@ final class WorkspaceController extends AbstractController
         ]
     )]
     #[Route('/spisok', methods: ['GET'])]
-    function spisok(Request $request, PoluchitSpisokWorkspaceQuery $query): HttpResponse
+    function spisok(Request $request, PoluchitSpisokWorkspaceSessiiQuery $query): HttpResponse
     {
         $search = trim($request->query->getString('search', ''));
 
@@ -302,9 +302,11 @@ final class WorkspaceController extends AbstractController
     #[Route('/sostoyanie', methods: ['POST'])]
     function sostoyanie(
         PoluchitSostoyanieWorkspace $command,
-        PoluchitSostoyanieWorkspaceQuery $query,
+        PoluchitSostoyanieWorkspaceSessiiQuery $query,
     ): HttpResponse {
-        return $this->json(Response::success($query->handle($command)->toArray()));
+        return $this->json(Response::success(
+            $query->handleReadModel($command->workspaceId)->toArray(),
+        ));
     }
 
     #[OA\Post(
@@ -333,7 +335,7 @@ final class WorkspaceController extends AbstractController
         ]
     )]
     #[Route('/arhivirovat', methods: ['POST'])]
-    function arhivirovat(ArhivirovatWorkspace $command, ArhivirovatWorkspaceUseCase $useCase): HttpResponse
+    function arhivirovat(ArhivirovatWorkspace $command, ArhivirovatWorkspaceSessiiUseCase $useCase): HttpResponse
     {
         return $this->json(Response::success($useCase->handle($command)->toArray()));
     }
@@ -378,11 +380,11 @@ final class WorkspaceController extends AbstractController
     #[Route('/vosstanovit', methods: ['POST'])]
     function vosstanovit(
         VosstanovitWorkspace $command,
-        VosstanovitWorkspaceUseCase $useCase,
-        PoluchitSostoyanieWorkspaceQuery $stateQuery,
+        VosstanovitWorkspaceSessiiUseCase $useCase,
+        PoluchitSostoyanieWorkspaceSessiiQuery $stateQuery,
     ): HttpResponse {
         $useCase->handle($command);
-        $state = $stateQuery->handle(new PoluchitSostoyanieWorkspace($command->workspaceId));
+        $state = $stateQuery->handleReadModel($command->workspaceId);
 
         return $this->json(Response::success(['status' => $state->status]));
     }
@@ -413,7 +415,7 @@ final class WorkspaceController extends AbstractController
         ]
     )]
     #[Route('/udalit', methods: ['POST'])]
-    function udalit(UdalitWorkspace $command, UdalitWorkspaceUseCase $useCase): HttpResponse
+    function udalit(UdalitWorkspace $command, UdalitWorkspaceSessiiUseCase $useCase): HttpResponse
     {
         $useCase->handle($command);
 
@@ -448,7 +450,7 @@ final class WorkspaceController extends AbstractController
     #[Route('/ssylkaPoPortu', methods: ['POST'])]
     function ssylkaPoPortu(
         PoluchitSsylkuWorkspace $command,
-        PoluchitSsylkuWorkspaceQuery $query,
+        PoluchitSsylkuWorkspaceSessiiQuery $query,
     ): HttpResponse {
         return $this->json(Response::success($query->handle($command)->toArray()));
     }
