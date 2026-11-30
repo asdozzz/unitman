@@ -42,6 +42,10 @@ deptrac:
       collectors:
         - type: directory
           regex: ./src/Secrets/.*
+    - name: Settings
+      collectors:
+        - type: directory
+          regex: ./src/Settings/.*
     - name: Skill
       collectors:
         - type: directory
@@ -59,6 +63,12 @@ deptrac:
     Utils: ~
     # Secrets — абстракция ключевого материала; не зависит от доменных модулей.
     Secrets: ~
+    # Settings — админские настройки SMTP: роли из Account, ключи из Secrets,
+    # общий конверт ответов из Utils.
+    Settings:
+      - Account
+      - Secrets
+      - Utils
     # Skill — пользовательские навыки OpenCode: автор/владелец из Account,
     # проверка доступности проектов — из Unitman, общие утилиты — из Utils.
     Skill:

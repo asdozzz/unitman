@@ -564,6 +564,24 @@ return [
         'master_key_not_configured' => 'The runner secret master key is not configured',
     ],
 
+    // ─── Mail settings ───────────────────────────────────────────────────────
+    'mail_settings' => [
+        'validation_failed' => 'The mail settings are invalid',
+        'invalid_encryption' => 'The mail encryption mode is invalid',
+        'encrypt_failed' => 'Unable to encrypt the SMTP password',
+        'decrypt_failed' => 'Unable to decrypt the SMTP password',
+        'key_not_configured' => 'The mail settings encryption key is not configured',
+        'invalid_key' => 'The mail settings encryption key is invalid',
+        'not_configured' => 'Mail is not configured yet',
+        'send_failed' => 'Failed to send mail through SMTP',
+        'invalid_recipient' => 'The recipient email is invalid',
+        'invalid_dsn' => 'The generated SMTP DSN is invalid',
+        'test' => [
+            'subject' => 'Unitman: test email',
+            'body' => 'This is a test email sent from the Unitman mail settings page.',
+        ],
+    ],
+
     // ─── Security ────────────────────────────────────────────────────────────
     'security' => [
         'access_denied' => 'Access denied',

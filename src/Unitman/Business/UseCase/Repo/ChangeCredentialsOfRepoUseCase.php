@@ -16,6 +16,8 @@ use App\Unitman\Business\Port\UnitmanSecurityService;
  * сохраняется. Событие изменения учётных данных при этом не порождается,
  * если не изменился и URL. Непустой `token` шифруется с AAD = repoId.
  */
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
 final class ChangeCredentialsOfRepoUseCase
 {
     public function __construct(
@@ -30,7 +32,7 @@ final class ChangeCredentialsOfRepoUseCase
     function handle(ChangeCredentialsOfRepo $command): void
     {
         if (!$this->securityService->isAdmin()) {
-            throw new \Exception('security.access_denied');
+            throw new AccessDeniedHttpException('security.access_denied');
         }
 
         $repo = $this->repoRepository->getById($command->repoId);

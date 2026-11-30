@@ -36,12 +36,14 @@ final class SecretEncryptionKeyProvider implements EncryptionKeyProvider
         // попадает один раз благодаря array_unique.
         KeyPurpose::UNIT_VARIABLES => 'RUNNER_SECRET_MASTER_KEY',
         KeyPurpose::RUNNER_SECRETS => 'RUNNER_SECRET_MASTER_KEY',
+        KeyPurpose::MAIL_SETTINGS => 'MAIL_SETTINGS_KEY',
     ];
 
     /** @var array<string, true> */
     private const AES_256_NAMES = [
         'OPENCODE_CREDENTIALS_KEY' => true,
         'LICHNIY_TOKEN_CREDENTIALS_KEY' => true,
+        'MAIL_SETTINGS_KEY' => true,
     ];
 
     public function __construct(private readonly SecretProvider $secrets)

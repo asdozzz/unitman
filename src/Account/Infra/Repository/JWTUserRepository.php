@@ -14,6 +14,8 @@ use App\Account\Business\ReadModel\AccountSettingsReadModel;
 use App\Account\Business\ReadModel\UserList;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Symfony\Component\Security\Core\Exception\BadCredentialsException;
+use Symfony\Component\Security\Core\Exception\UserNotFoundException;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
@@ -139,13 +141,16 @@ final class JWTUserRepository implements UserProviderInterface, CanFindDouble, U
         $row = $this->findUserByEmail($identifier);
 
         if (empty($row)) {
-            throw new \DomainException('Account not found with email='.$identifier);
+            // UserNotFoundException, а не DomainException: Symfony превращает
+            // его в 401 BadCredentials, и сообщение не утекает в ответ.
+            throw new UserNotFoundException(sprintf('Account not found with email=%s', $identifier));
         }
 
         $JWTUser = $this->makeUserByDbRow($row);
 
         if ($JWTUser->isBlocked()) {
-            throw new \DomainException('#1. Account was blocked ');
+            // Не раскрываем статус блокировки в ответе на логин.
+            throw new BadCredentialsException('Account is blocked.');
         }
 
         return $JWTUser;

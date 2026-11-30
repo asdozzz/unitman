@@ -7,6 +7,8 @@ use App\Unitman\Business\Port\Project\CanFindProjectDouble;
 use App\Unitman\Business\Port\Project\ProjectRepository;
 use App\Unitman\Business\Port\UnitmanSecurityService;
 
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
 final class UpdateProjectDataUseCase
 {
     public function __construct(
@@ -20,7 +22,7 @@ final class UpdateProjectDataUseCase
     function handle(UpdateProjectData $command): void
     {
         if (!$this->securityService->isAdmin()) {
-            throw new \Exception('security.access_denied');
+            throw new AccessDeniedHttpException('security.access_denied');
         }
 
         if ($this->canFindDouble->isExistDoubleByName($command->id, $command->newProjectName)) {

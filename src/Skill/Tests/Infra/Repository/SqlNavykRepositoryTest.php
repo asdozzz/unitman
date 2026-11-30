@@ -132,12 +132,20 @@ final class SqlNavykRepositoryTest extends AbstractTestCaseWithTransactionWrappe
         $this->assertCount(1, $forProject);
         $this->assertSame($projectSkillId, $forProject[0]->getId());
 
+        $globalIds = array_map(
+            static fn (NavykOpenCode $n): string => $n->getId(),
+            $repository->listGlobal(),
+        );
+
         $effective = $repository->resolveEffectiveForProjects([$projectId]);
         $this->assertArrayHasKey($projectId, $effective);
         $ids = array_map(static fn (NavykOpenCode $n): string => $n->getId(), $effective[$projectId]);
         $this->assertContains($globalId, $ids);
         $this->assertContains($projectSkillId, $ids);
-        $this->assertCount(2, $ids);
+        // Эффективный набор = все активные глобальные навыки + проектный.
+        // В БД могут быть сидированные навыки (например, `artifacts`), поэтому
+        // общее число выводим из listGlobal, а не фиксируем константой.
+        $this->assertCount(count($globalIds) + 1, $ids);
 
         $repository->detachFromProject($projectSkillId, $otherProjectId);
 

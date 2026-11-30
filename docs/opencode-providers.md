@@ -43,7 +43,7 @@
 | `xai` | xAI | `https://api.x.ai/v1` | Bearer | да |
 | `together` | Together AI | `https://api.together.xyz/v1` | Bearer | да |
 | `ollama` | Ollama | `http://localhost:11434/v1` | без ключа | нет |
-| `opencode` | OpenCode Zen | `https://api.opencode.ai` | Bearer | нет |
+| `opencode` | OpenCode Zen | `https://opencode.ai/zen/v1` | Bearer | нет |
 | `opencode-go` | OpenCode Go | `https://opencode.ai/inference/go/openai/v1` | Bearer | да |
 | `custom` | Другой OpenAI-совместимый | — (вводится вручную) | без ключа | нет |
 

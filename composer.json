@@ -106,7 +106,8 @@
         "check-deptrac": "php deptrac.phar",
         "openapi-dump": [
             "@php bin/console cache:clear --no-warmup",
-            "@php bin/console nelmio:apidoc:dump --format=json > docs/openapi.json"
+            "@php bin/console nelmio:apidoc:dump --format=json > docs/openapi.json",
+            "@php scripts/apply-ai-tools-policy.php"
         ],
         "check-openapi": "php vendor/bin/phpunit --filter=OpenApiDocumentationTest",
         "check-openapi-snapshot": "php scripts/check-openapi-snapshot.php",
@@ -121,6 +122,7 @@
         "check-opencode-deptrac": "php deptrac.phar analyze --config-file=./src/OpenCode/deptrac.yaml",
         "check-notification-deptrac": "php deptrac.phar analyze --config-file=./src/Notification/deptrac.yaml",
         "check-skill-deptrac": "php deptrac.phar analyze --config-file=./src/Skill/deptrac.yaml",
+        "check-settings-deptrac": "php deptrac.phar analyze --config-file=./src/Settings/deptrac.yaml",
         "all-checks": [
             "@check-psalm",
             "@check-phpunit",
@@ -136,7 +138,8 @@
             "@check-mediateka-deptrac",
             "@check-opencode-deptrac",
             "@check-notification-deptrac",
-            "@check-skill-deptrac"
+            "@check-skill-deptrac",
+            "@check-settings-deptrac"
         ]
     },
     "conflict": {

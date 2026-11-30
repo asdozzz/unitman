@@ -26,6 +26,8 @@ nelmio_api_doc:
               description: Сессии и ходы OpenCode (вопросы, ответы, прогресс)
             - name: AI
               description: AI-чат с инструментами, сгенерированными из OpenAPI
+            - name: Settings
+              description: Административные настройки системы (SMTP)
         # Маршруты, которые создаются не контроллерами проекта, а бандлами
         # (lexik JSON-логин), поэтому описываются декларативно.
         paths:
@@ -2959,6 +2961,58 @@ nelmio_api_doc:
                         nickname:
                             type: string
                             nullable: true
+                # --- Settings: административные SMTP-настройки ---
+                MailSettings:
+                    type: object
+                    description: 'SMTP-настройки без пароля (NastroikiPochtiReadModel::toArray)'
+                    required: [enabled, host, port, encryption, username, fromAddress, fromName, hasPassword, updatedAt]
+                    properties:
+                        enabled:
+                            type: boolean
+                        host:
+                            type: string
+                        port:
+                            type: integer
+                            example: 587
+                        encryption:
+                            type: string
+                            enum: [none, tls, ssl]
+                        username:
+                            type: string
+                        fromAddress:
+                            type: string
+                            format: email
+                        fromName:
+                            type: string
+                        hasPassword:
+                            type: boolean
+                            description: 'Признак наличия пароля. Сам пароль и его шифротекст никогда не раскрываются.'
+                        updatedAt:
+                            type: integer
+                            description: 'Unix timestamp последнего изменения (0 — настройки не сохранены)'
+                            example: 1762000000
+                MailStatus:
+                    type: object
+                    description: 'Статус эффективной конфигурации почты (StatusPochtyReadModel::toArray)'
+                    required: [source, configured, missingFields]
+                    properties:
+                        source:
+                            type: string
+                            enum: [db, env, none]
+                        configured:
+                            type: boolean
+                        missingFields:
+                            type: array
+                            items:
+                                type: string
+                MailTestResult:
+                    type: object
+                    description: 'Результат отправки тестового письма'
+                    required: [sent]
+                    properties:
+                        sent:
+                            type: boolean
+                            example: true
                 # --- Mediateka: файлы юнитов ---
                 MediatekaFaylUnita:
                     type: object

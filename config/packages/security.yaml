@@ -70,6 +70,9 @@ security:
         # статусе ожидания активации имеет только ROLE_PENDING и получает 403.
         # Административные маршруты (/api/runner/list и т.п.) остаются за
         # JWT; проверка роли администратора — в use case.
+        # Админские настройки SMTP. Правило ДО `^/api`: используется первое
+        # совпавшее правило. Роль дублируется в use case (defense in depth).
+        - { path: ^/api/admin/mailSettings, roles: ROLE_ADMIN }
         - { path: ^/api,       roles: ROLE_USER }
 
 when@test:

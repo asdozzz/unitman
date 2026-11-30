@@ -6,6 +6,7 @@ use App\Account\Business\Command\ChangePasswordByAdmin;
 use App\Account\Business\Model\JWTUser;
 use App\Account\Business\Port\AccountRepository;
 use App\Account\Business\Port\SecurityService;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 
 final class ChangePasswordByAdminUseCase
@@ -21,7 +22,7 @@ final class ChangePasswordByAdminUseCase
     function handle(ChangePasswordByAdmin $command): void
     {
         if (!$this->securityService->isAdmin()) {
-            throw new \RuntimeException('security.access_denied');
+            throw new AccessDeniedHttpException('security.access_denied');
         }
 
         $account = $this->accountRepository->getBy($command->accountId);

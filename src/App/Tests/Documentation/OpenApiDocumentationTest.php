@@ -126,6 +126,9 @@ final class OpenApiDocumentationTest extends KernelTestCase
             '/api/runner/{runnerId}/public-address',
             '/api/ai/chat/sessions',
             '/api/ai/chat/sessions/{id}',
+            // Авторитетный контракт admin SMTP: чтение и сохранение живут на
+            // одном пути (GET + POST). Отдельные /save-подпути запрещены.
+            '/api/admin/mailSettings',
         ];
 
         $untagged = [];

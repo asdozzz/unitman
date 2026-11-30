@@ -6,6 +6,8 @@ use App\Unitman\Business\Command\Project\AddUserToProject;
 use App\Unitman\Business\Port\Project\ProjectRepository;
 use App\Unitman\Business\Port\UnitmanSecurityService;
 
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
 final class AddUserToProjectUseCase
 {
     public function __construct(
@@ -18,7 +20,7 @@ final class AddUserToProjectUseCase
     public function handle(AddUserToProject $command): void
     {
         if (!$this->securityService->isAdmin()) {
-            throw new \Exception('security.access_denied');
+            throw new AccessDeniedHttpException('security.access_denied');
         }
 
         $user = $this->securityService->getUserById($command->userId);

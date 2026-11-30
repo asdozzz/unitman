@@ -41,6 +41,17 @@ stop-all:
 	make tl-stop
 	make tools-stop
 
+# --- E2E-стенд ---------------------------------------------------------------
+# Поднимает отдельные PHP-роли, фронт и Mailpit, пересоздаёт БД unitman_e2e.
+e2e-up:
+	./scripts/e2e/up.sh
+
+e2e-reset:
+	./scripts/e2e/reset.sh
+
+e2e-down:
+	./scripts/e2e/down.sh
+
 # --- Runner secret -----------------------------------------------------------
 # Один общий RUNNER_SECRET_MASTER_KEY для PHP-ролей (web/web-worker/
 # web-temporal) и edge-progress. Ключ — 64 hex-символа (32 случайных байта).

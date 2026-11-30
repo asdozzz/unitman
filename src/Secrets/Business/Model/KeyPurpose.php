@@ -28,4 +28,8 @@ final class KeyPurpose
 
     /** Корневой ключ детерминированных секретов раннеров (HMAC-SHA256). */
     public const RUNNER_SECRETS = 'runner_secrets';
+
+    /** Пароль SMTP singleton-строки `system_mail_settings`, AES-256-GCM,
+     *  AAD = `system_mail_settings:1:password`. */
+    public const MAIL_SETTINGS = 'mail_settings';
 }

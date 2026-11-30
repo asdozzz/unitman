@@ -441,7 +441,7 @@ final class AiChatControllerTest extends TestCase
         self::assertArrayNotHasKey('x-api-key', $headers);
     }
 
-    public function test_opencode_ispolzuet_v1_v_bazovom_url(): void
+    public function test_opencode_ispolzuet_zen_v1_v_bazovom_url(): void
     {
         $this->dobavitRekvizity(
             'cred-opencode',
@@ -460,7 +460,7 @@ final class AiChatControllerTest extends TestCase
         ]));
 
         self::assertSame(
-            'https://api.opencode.ai/v1/chat/completions',
+            'https://opencode.ai/zen/v1/chat/completions',
             $client->requests[0]['url'],
         );
     }

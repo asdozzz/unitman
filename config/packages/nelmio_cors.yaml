@@ -7,7 +7,9 @@ nelmio_cors:
         allow_credentials: true
         allow_origin: ['%env(cors_allowlist:CORS_ALLOW_ORIGIN)%']
         allow_methods: ['GET', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE']
-        allow_headers: ['Content-Type', 'Authorization', 'X-Requested-With']
+        # Pragma оставлен для совместимости со старыми сборками фронтенда,
+        # которые ещё отправляют его по умолчанию: иначе preflight получает 400.
+        allow_headers: ['Content-Type', 'Authorization', 'X-Requested-With', 'Pragma']
         expose_headers: ['Link']
         max_age: 3600
     paths:
@@ -15,6 +17,6 @@ nelmio_cors:
             origin_regex: true
             allow_credentials: true
             allow_origin: ['%env(cors_allowlist:CORS_ALLOW_ORIGIN)%']
-            allow_headers: ['Content-Type', 'Authorization', 'X-Requested-With']
+            allow_headers: ['Content-Type', 'Authorization', 'X-Requested-With', 'Pragma']
             allow_methods: ['GET', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE']
             max_age: 3600

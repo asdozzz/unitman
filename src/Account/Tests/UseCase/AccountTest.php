@@ -45,7 +45,9 @@ use App\Account\Infra\Adapter\SymfonySecurityService;
 use App\Account\Infra\Repository\JWTUserRepository;
 use App\Utils\EventSauce\AbstractTestCaseWithTransactionWrapper;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\NullLogger;
 use Ramsey\Uuid\Uuid;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 final class AccountTest extends AbstractTestCaseWithTransactionWrapper
 {
@@ -85,6 +87,28 @@ final class AccountTest extends AbstractTestCaseWithTransactionWrapper
         $this->assertEquals(0, $row['is_blocked']);
         $this->assertEquals('ru', $row['locale']);
         return $row;
+    }
+
+    #[Test]
+    public function register_account_is_forbidden_for_non_admin(): void
+    {
+        $securityService = $this->getMockBuilder(SecurityService::class)->getMock();
+        $securityService->expects($this->any())->method('isAdmin')->willReturn(false);
+
+        self::$container->set(SecurityService::class, $securityService);
+
+        $this->expectException(AccessDeniedHttpException::class);
+        $this->expectExceptionMessage('security.access_denied');
+
+        $sut = self::$container->get(RegisterAccountUseCase::class);
+        /** @var RegisterAccountUseCase $sut */
+        $sut->handle(
+            new RegisterAccount(
+                'forbidden_' . bin2hex(random_bytes(4)) . '@example.test',
+                Role::ROLE_USER->value,
+                'ru',
+            ),
+        );
     }
 
     #[Test]
@@ -397,6 +421,7 @@ final class AccountTest extends AbstractTestCaseWithTransactionWrapper
             self::$container->get(EmailVerificationCodeRepository::class),
             $sender,
             900,
+            new NullLogger(),
         );
         $registration->handle(new RegisterPendingAccount($email, 'secret123', 'ru', 'verify'));
 

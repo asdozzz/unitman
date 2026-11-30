@@ -124,22 +124,55 @@ final class OpenCodeChatProxy
             ]);
 
             $status = $response->getStatusCode();
+            $contentType = $response->getHeaders(false)['content-type'][0] ?? '';
             $body = $response->getContent(false);
         } catch (TransportExceptionInterface) {
             throw new UpstreamUnavailableException();
         }
 
         if (\strlen($body) > self::MAX_RESPONSE_BYTES) {
+            $this->zalogirovatNevalidniyOtvet(
+                $status,
+                $provider,
+                $contentType,
+                \strlen($body),
+                '',
+                'response_too_large',
+                $url,
+            );
+
             throw new UpstreamInvalidResponseException();
         }
 
         try {
             $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
+            // Тело HTTP-ошибки (например, plain-text 404) безопасно показать в
+            // логе: это ответ провайдера, а не переписка пользователя.
+            $this->zalogirovatNevalidniyOtvet(
+                $status,
+                $provider,
+                $contentType,
+                \strlen($body),
+                $status >= 400 ? $body : '',
+                'not_json',
+                $url,
+            );
+
             throw new UpstreamInvalidResponseException();
         }
 
         if (!\is_array($decoded)) {
+            $this->zalogirovatNevalidniyOtvet(
+                $status,
+                $provider,
+                $contentType,
+                \strlen($body),
+                '',
+                'not_object',
+                $url,
+            );
+
             throw new UpstreamInvalidResponseException();
         }
 
@@ -183,6 +216,39 @@ final class OpenCodeChatProxy
         $separator = str_contains($url, '?') ? '&' : '?';
 
         return $url.$separator.http_build_query($query);
+    }
+
+    /**
+     * Пишет warning о невалидном (не-JSON/слишком большом) ответе upstream.
+     *
+     * Без этой записи неверный базовый URL выглядит как обычный `502
+     * upstream_invalid_response`: в логах видно только HTTP-клиент, но не
+     * причина. Логируется хост и путь без query (там может быть секрет),
+     * content-type, размер и, для HTTP-ошибок, усечённый префикс тела.
+     */
+    private function zalogirovatNevalidniyOtvet(
+        int $status,
+        string $provider,
+        string $contentType,
+        int $bytes,
+        string $bodyPrefix,
+        string $reason,
+        string $url,
+    ): void {
+        $host = parse_url($url, PHP_URL_HOST) ?? '';
+        $path = parse_url($url, PHP_URL_PATH) ?? '';
+
+        $this->logger->warning('AI chat upstream returned a non-JSON response.', [
+            'status' => $status,
+            'provider' => $provider,
+            'content.type' => $contentType,
+            'response.bytes' => $bytes,
+            'endpoint' => $host.$path,
+            'reason' => $reason,
+            'body.prefix' => \function_exists('mb_substr')
+                ? mb_substr($bodyPrefix, 0, self::MAX_LOGGED_ERROR_LENGTH)
+                : substr($bodyPrefix, 0, self::MAX_LOGGED_ERROR_LENGTH),
+        ]);
     }
 
     /**

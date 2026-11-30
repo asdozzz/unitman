@@ -13,6 +13,8 @@ use App\Unitman\Business\Port\Repo\UmeetPoluchatUrlHranilisha;
 use App\Unitman\Business\Port\UmeetShifrovatSekrety;
 use App\Unitman\Business\Port\UnitmanSecurityService;
 
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
 final class AddRepoUseCase
 {
     public function __construct(
@@ -29,7 +31,7 @@ final class AddRepoUseCase
     function handle(AddRepo $command): void
     {
         if (!$this->securityService->isAdmin()) {
-            throw new \Exception('security.access_denied');
+            throw new AccessDeniedHttpException('security.access_denied');
         }
 
         $token = trim($command->token);

@@ -8,6 +8,8 @@ use App\Unitman\Business\Port\UnitmanSecurityService;
 use App\Unitman\Business\Port\VolumeType\VolumeTypeFileRepository;
 use App\Unitman\Business\Port\VolumeType\VolumeTypeRepository;
 
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
 final class ForceRemoveProjectUseCase
 {
     public function __construct(
@@ -22,7 +24,7 @@ final class ForceRemoveProjectUseCase
     public function handle(ForceRemoveProject $command): void
     {
         if (!$this->securityService->isAdmin()) {
-            throw new \Exception('security.access_denied');
+            throw new AccessDeniedHttpException('security.access_denied');
         }
 
         $project = $this->projectRepository->getById($command->id);

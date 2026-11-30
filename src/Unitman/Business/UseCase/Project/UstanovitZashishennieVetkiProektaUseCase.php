@@ -8,6 +8,8 @@ use App\Unitman\Business\Command\Project\UstanovitZashishennieVetkiProekta;
 use App\Unitman\Business\Port\Project\ProjectRepository;
 use App\Unitman\Business\Port\UnitmanSecurityService;
 
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
 final class UstanovitZashishennieVetkiProektaUseCase
 {
     public function __construct(
@@ -20,7 +22,7 @@ final class UstanovitZashishennieVetkiProektaUseCase
     public function handle(UstanovitZashishennieVetkiProekta $command): void
     {
         if (!$this->securityService->isAdmin()) {
-            throw new \Exception('security.access_denied');
+            throw new AccessDeniedHttpException('security.access_denied');
         }
 
         $project = $this->projectRepository->getById($command->id);

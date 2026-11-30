@@ -5,6 +5,7 @@ namespace App\Account\Business\UseCase;
 use App\Account\Business\Command\ChangeRoleByAdmin;
 use App\Account\Business\Port\AccountRepository;
 use App\Account\Business\Port\SecurityService;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 final class ChangeRoleByAdminUseCase
 {
@@ -18,7 +19,7 @@ final class ChangeRoleByAdminUseCase
     function handle(ChangeRoleByAdmin $command): void
     {
         if (!$this->securityService->isAdmin()) {
-            throw new \RuntimeException('security.access_denied');
+            throw new AccessDeniedHttpException('security.access_denied');
         }
 
         $account = $this->accountRepository->getBy($command->accountId);

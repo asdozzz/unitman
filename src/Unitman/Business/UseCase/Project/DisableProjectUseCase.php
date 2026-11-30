@@ -6,6 +6,8 @@ use App\Unitman\Business\Command\Project\DisableProject;
 use App\Unitman\Business\Port\Project\ProjectRepository;
 use App\Unitman\Business\Port\UnitmanSecurityService;
 
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
 final class DisableProjectUseCase
 {
     public function __construct(
@@ -18,7 +20,7 @@ final class DisableProjectUseCase
     public function handle(DisableProject $command): void
     {
         if (!$this->securityService->isAdmin()) {
-            throw new \Exception('security.access_denied');
+            throw new AccessDeniedHttpException('security.access_denied');
         }
 
         $project = $this->projectRepository->getById($command->id);

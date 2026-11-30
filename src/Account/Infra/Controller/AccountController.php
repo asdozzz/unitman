@@ -52,7 +52,15 @@ final class AccountController extends AbstractController
     #[OA\Post(
         path: '/api/account/register',
         summary: 'Регистрация аккаунта',
+        description: 'Создаёт аккаунт администратором и отправляет временный пароль на email. '
+            . 'Обязательные поля: email, roles (строка, например ROLE_USER) и locale (например ru). '
+            . 'Если пользователь не указал роль или локаль — уточните их перед вызовом.',
         tags: ['Account'],
+        x: [
+            'ai-enabled' => true,
+            'ai-roles' => ['ROLE_ADMIN'],
+            'ai-confirm' => true,
+        ],
         requestBody: new OA\RequestBody(
             required: true,
             content: new OA\JsonContent(ref: '#/components/schemas/RegisterAccount')
@@ -71,6 +79,7 @@ final class AccountController extends AbstractController
                 )
             ),
             new OA\Response(response: 401, description: 'Не авторизован'),
+            new OA\Response(response: 403, description: 'Недостаточно прав (security.access_denied)'),
             new OA\Response(response: 500, description: 'Ошибка обработки (FailEnvelope либо ErrorEnvelope)'),
         ]
     )]

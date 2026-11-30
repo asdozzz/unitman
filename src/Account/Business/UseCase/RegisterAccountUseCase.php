@@ -11,6 +11,7 @@ use App\Account\Business\Port\CanHashPassword;
 use App\Account\Business\Port\SecurityService;
 use App\Account\Business\Port\UmeetOtpravlyatVremenniyParol;
 use App\Account\Business\Port\UuidGenerator;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * Добавление аккаунта администратором.
@@ -35,7 +36,7 @@ final class RegisterAccountUseCase
     function handle(RegisterAccount $registerAccount): string
     {
         if (!$this->securityService->isAdmin()) {
-            throw new \Exception('security.access_denied');
+            throw new AccessDeniedHttpException('security.access_denied');
         }
 
         if ($this->canFindDouble->isExistDoubleByEmail($registerAccount->getEmail())) {

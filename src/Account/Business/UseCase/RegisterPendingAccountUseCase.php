@@ -15,6 +15,7 @@ use App\Account\Business\Port\CanHashVerificationCode;
 use App\Account\Business\Port\CanSendEmailVerificationCode;
 use App\Account\Business\Port\EmailVerificationCodeRepository;
 use App\Account\Business\Port\UuidGenerator;
+use Psr\Log\LoggerInterface;
 
 /**
  * Публичная саморегистрация.
@@ -35,6 +36,7 @@ final class RegisterPendingAccountUseCase
         private EmailVerificationCodeRepository $verificationCodeRepository,
         private CanSendEmailVerificationCode $codeSender,
         private int $emailVerificationTtl,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -68,8 +70,15 @@ final class RegisterPendingAccountUseCase
                 $code,
                 $command->getLocale(),
             );
-        } catch (\Throwable) {
-            throw new \DomainException('account.email.send_failed');
+        } catch (\Throwable $exception) {
+            // Не раскрываем детали пользователю, но логируем реальную причину,
+            // иначе сбои SMTP/рендеринга писем не диагностируются.
+            $this->logger->error('Не удалось отправить код подтверждения email при регистрации.', [
+                'accountId' => $accountId,
+                'exception' => $exception,
+            ]);
+
+            throw new \DomainException('account.email.send_failed', 0, $exception);
         }
 
         return $accountId;

@@ -7,6 +7,8 @@ use App\Unitman\Business\Port\Project\ProjectRepository;
 use App\Unitman\Business\Port\RunnerService;
 use App\Unitman\Business\Port\UnitmanSecurityService;
 
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
 final class PostavitVOcheredNaUdalenieUseCase
 {
     public function __construct(
@@ -20,7 +22,7 @@ final class PostavitVOcheredNaUdalenieUseCase
     public function handle(PostavitVOcheredNaUdalenie $command): void
     {
         if (!$this->securityService->isAdmin()) {
-            throw new \Exception('security.access_denied');
+            throw new AccessDeniedHttpException('security.access_denied');
         }
 
         $project = $this->projectRepository->getById($command->id);

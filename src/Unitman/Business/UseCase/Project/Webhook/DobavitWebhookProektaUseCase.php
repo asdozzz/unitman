@@ -8,6 +8,8 @@ use App\Unitman\Business\Port\CanGenerateGuid;
 use App\Unitman\Business\Port\Project\WebhookProjectRepository;
 use App\Unitman\Business\Port\UnitmanSecurityService;
 
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+
 final class DobavitWebhookProektaUseCase
 {
     public function __construct(
@@ -21,7 +23,7 @@ final class DobavitWebhookProektaUseCase
     function handle(SozdatWebhookProekta $command): string
     {
         if (!$this->securityService->isAdmin()) {
-            throw new \DomainException('security.access_denied');
+            throw new AccessDeniedHttpException('security.access_denied');
         }
 
         if ($this->repository->esliEstDubliPoUrl($command->projectId, $command->url)) {

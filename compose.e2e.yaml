@@ -1,0 +1,100 @@
+# E2E-профиль поверх dev-стека.
+#
+# Запуск:
+#   docker compose --env-file .env --env-file .env.e2e \
+#     -f docker-compose.yml -f compose.e2e.yaml \
+#     up -d --build web-e2e web-worker-e2e web-temporal-e2e front-e2e mailpit
+#
+# Сервисы используют ту же сеть и инфраструктуру, что dev-стек, но
+# отдельную БД, отдельный каталог кэша/логов и отдельные порты.
+
+x-e2e-php-environment: &e2e-php-environment
+  APP_ENV: dev
+  APP_DEBUG: "0"
+  APP_CACHE_DIR: /home/containeruser/www/var/cache/e2e
+  APP_LOG_DIR: /home/containeruser/www/var/log/e2e
+  DATABASE_URL: "postgresql://${DB_USER}:${DB_PASS}@postgres:5432/${E2E_DB_NAME}?serverVersion=13&charset=utf8"
+  EVENT_STORE_DSN: "postgresql://${DB_USER}:${DB_PASS}@postgres:5432/${E2E_DB_NAME}?serverVersion=13&charset=utf8"
+  DB_NAME: ${E2E_DB_NAME}
+  CORS_ALLOW_ORIGIN: ${E2E_CORS_ORIGIN:-http://127.0.0.1:18033}
+  COOKIE_SECURE: "false"
+  MAILER_DSN: smtp://mailpit:1025
+  JWT_TOKEN_TTL: ${E2E_JWT_TOKEN_TTL:-3600}
+  REDIS_USER: ${REDIS_USER}
+  REDIS_PASSWORD: ${REDIS_PASSWORD}
+  REDIS_USER_PASSWORD: ${REDIS_USER_PASSWORD}
+  TEMPORAL_CLI_ADDRESS: temporal:7233
+  TEMPORAL_WORKER_QUEUE: unitman-mono-queue
+  RUNNER_SECRET_MASTER_KEY: ${RUNNER_SECRET_MASTER_KEY:-}
+
+x-e2e-php-service: &e2e-php-service
+  build:
+    context: ./
+  image: unitman-web
+  user: root
+  restart: unless-stopped
+  volumes:
+    - '.:/home/containeruser/www'
+    - '/var/www/html/vendor'
+    - '/var/run/docker.sock:/var/run/docker.sock'
+  depends_on:
+    postgres:
+      condition: service_healthy
+    temporal:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    minio:
+      condition: service_healthy
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.20
+    restart: unless-stopped
+    ports:
+      - '${E2E_MAILPIT_PORT:-18025}:8025'
+    environment:
+      - MP_SMTP_AUTH_ACCEPT_ANY=1
+      - MP_SMTP_AUTH_ALLOW_INSECURE=1
+
+  web-e2e:
+    <<: *e2e-php-service
+    command: rr serve -c .rr.http.yaml
+    ports:
+      - '${E2E_API_PORT:-18082}:8080'
+    environment:
+      <<: *e2e-php-environment
+      RR_RPC: tcp://127.0.0.1:6001
+
+  web-worker-e2e:
+    <<: *e2e-php-service
+    command: rr serve -c .rr.worker.yaml
+    expose:
+      - '2113'
+    environment:
+      <<: *e2e-php-environment
+      RR_RPC: tcp://127.0.0.1:6002
+
+  web-temporal-e2e:
+    <<: *e2e-php-service
+    command: rr serve -c .rr.temporal.yaml
+    expose:
+      - '9091'
+    environment:
+      <<: *e2e-php-environment
+      RR_RPC: tcp://127.0.0.1:6003
+
+  front-e2e:
+    build:
+      context: ../unitman-front
+      args:
+        ARG_API_HOST: ${E2E_API_URL:-http://127.0.0.1:18082/api}
+        ARG_CENTRIFUGE_HOST: ${E2E_CENTRIFUGE_URL:-ws://127.0.0.1:8000/connection/websocket}
+    image: unitman-front-e2e
+    restart: unless-stopped
+    ports:
+      - '${E2E_FRONT_PORT:-18033}:80'
+    environment:
+      VITE_API_HOST: ${E2E_API_URL:-http://127.0.0.1:18082/api}
+      VITE_CENTRIFUGE_HOST: ${E2E_CENTRIFUGE_URL:-ws://127.0.0.1:8000/connection/websocket}
+      VITE_DEBUG_PROGRESS: "false"
