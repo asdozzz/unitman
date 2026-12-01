@@ -35,6 +35,13 @@ final class ImyaFajlaHoda
         string $allowedExtensions,
         private readonly int $maxNameLength = 128,
     ) {
+        // env(default:...) не может содержать запятые (они запрещены в имени
+        // env-переменной), поэтому дефолтный allowlist применяется здесь при
+        // пустом значении переменной.
+        if ($allowedExtensions === '') {
+            $allowedExtensions = implode(',', self::PREVIEW_EXT);
+        }
+
         $this->allowedExtensions = self::razobratRasshireniya($allowedExtensions);
     }
 

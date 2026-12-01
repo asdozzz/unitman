@@ -59,12 +59,15 @@ return function (ContainerConfigurator $configuration) {
         ->bind('$centrifugoSecret', '%env(CENTRIFUGO_SECRET)%')
         ->bind('$workspaceMaxFiles', '%env(int:MEDIATEKA_WORKSPACE_MAX_FILES)%')
         // Дефолты через env(default:...): отсутствие переменной в окружении
-        // не должно ронять endpoint приёма артефактов с 500.
+        // не должно ронять endpoint приёма артефактов с 500. Дефолт со списком
+        // расширений нельзя записать в env(default:...): запятые запрещены в
+        // имени env-переменной, поэтому пустое значение дополняется дефолтом
+        // в ImyaFajlaHoda.
         ->bind('$artifactMaxBytes', '%env(int:default:2097152:OPENCODE_ARTIFACT_MAX_BYTES)%')
         ->bind('$artifactMaxFiles', '%env(int:default:5:OPENCODE_ARTIFACT_MAX_FILES)%')
         ->bind('$artifactMaxTotalBytes', '%env(int:default:8388608:OPENCODE_ARTIFACT_MAX_TOTAL_BYTES)%')
         ->bind('$artifactPreviewMaxBytes', '%env(int:default:524288:OPENCODE_ARTIFACT_PREVIEW_MAX_BYTES)%')
-        ->bind('$artifactAllowedExtensions', '%env(default:md,txt,json,yaml,yml,csv,log:OPENCODE_ARTIFACT_ALLOWED_EXT)%');
+        ->bind('$artifactAllowedExtensions', '%env(default:OPENCODE_ARTIFACT_ALLOWED_EXT)%');
 
     $services->load('App\\OpenCode\\', './{Business,Infra,Acl,Api}')
         ->exclude([
@@ -113,7 +116,8 @@ return function (ContainerConfigurator $configuration) {
     $services->set(UmeetUpravlyatFaylamiWorkspace::class, MediatekaFaylyWorkspaceAdapter::class);
     $services->set(UmeetPoluchatNavyki::class, SkillAdapter::class);
 
-    // Имя артефакта: allowlist из env с дефолтом, лимит длины — дефолт конструктора.
+    // Имя артефакта: allowlist из env, дефолт применяется в конструкторе
+    // (запятые в env(default:...) запрещены), лимит длины — дефолт конструктора.
     $services->set(ImyaFajlaHoda::class)
-        ->arg('$allowedExtensions', '%env(default:md,txt,json,yaml,yml,csv,log:OPENCODE_ARTIFACT_ALLOWED_EXT)%');
+        ->arg('$allowedExtensions', '%env(default:OPENCODE_ARTIFACT_ALLOWED_EXT)%');
 };
