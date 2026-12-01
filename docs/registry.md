@@ -23,8 +23,11 @@ Backend возвращает раннеру адрес реестра в отв�
 Раннер обязан конфигурироваться адресом реестра **во время регистрации**
 (`runner init`), а не хардкодом:
 
-- адрес попадает в dind-entrypoint (`--insecure-registry`/mirror) и в
-  `UNITMAN_CACHE_REPO`;
+- адрес попадает в dind-entrypoint (`--insecure-registry`/mirror) как
+  pull-through-прокси Docker Hub;
+- **наши образы** (`unitman-unit`, `unitman-ide`, `unitman-workspace`,
+  `unitman-workspace-ide`) реестр не хранит: они публикуются в GHCR и
+  адресуются через `ImagePrefix`, зашитый в бинарь раннера;
 - строки вида `unitman-registry:5000` в коде раннера, конфигах или скриптах
   недопустимы — единственный источник адреса это ответ регистрации.
 
