@@ -52,6 +52,17 @@ final class SozdatUnitVetkaZashishenaTest extends TestCase
         self::assertFalse($result['vetkaZashishena']);
     }
 
+    #[Test]
+    public function pustoy_spisok_zashishaet_osnovnuyu_vetku(): void
+    {
+        $result = $this->useCase([])->handleSVetkoy(
+            new SozdatUnit(self::PROJECT_ID, 'unit-name', 'main', [], 3000),
+        );
+
+        self::assertSame('unit-1', $result['id']);
+        self::assertTrue($result['vetkaZashishena']);
+    }
+
     /**
      * @param string[] $zashishennieVetki
      */

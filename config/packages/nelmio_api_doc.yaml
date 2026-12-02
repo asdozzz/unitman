@@ -2921,6 +2921,12 @@ nelmio_api_doc:
                             type: string
                         name:
                             type: string
+                        defaultBranch:
+                            type: string
+                            nullable: true
+                            description: >-
+                                Ветка по умолчанию из провайдера; null, если
+                                провайдер её не вернул.
                 AccountUser:
                     type: object
                     description: Пользователь (UserList)

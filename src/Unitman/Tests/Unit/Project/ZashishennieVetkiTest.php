@@ -18,12 +18,34 @@ final class ZashishennieVetkiTest extends TestCase
     private const PROJECT_ID = 'project-1';
 
     #[Test]
-    public function bez_zashishennih_vetok_nichego_ne_zashisheno(): void
+    public function pustoy_spisok_zashishaet_main_branch(): void
     {
         $project = $this->sozdatProekt([]);
 
-        self::assertFalse($project->soderzhitZashishennuyuVetku('main'));
+        self::assertSame(['main'], $project->poluchitZashishennieVetki());
+        self::assertTrue($project->soderzhitZashishennuyuVetku('main'));
         self::assertFalse($project->soderzhitZashishennuyuVetku('release/1.0'));
+    }
+
+    #[Test]
+    public function yavno_ukazannie_vetki_ne_dopolnyayutsya_main_branch(): void
+    {
+        $project = $this->sozdatProekt(['release/*']);
+
+        self::assertSame(['release/*'], $project->poluchitZashishennieVetki());
+        self::assertFalse($project->soderzhitZashishennuyuVetku('main'));
+    }
+
+    #[Test]
+    public function pustaya_main_branch_ne_dobavlyaet_zashitu(): void
+    {
+        $project = Project::addProject(
+            self::PROJECT_ID,
+            new AddProject('repo-1', 'group/project', 'Project', '  ', 300, []),
+            'user-1',
+        );
+
+        self::assertSame([], $project->poluchitZashishennieVetki());
     }
 
     #[Test]
@@ -133,6 +155,23 @@ final class ZashishennieVetkiTest extends TestCase
         self::assertNotNull($sobytie);
         self::assertSame(['main', 'release/*'], $sobytie->zashishennieVetki);
         self::assertSame(['main', 'release/*'], $project->poluchitZashishennieVetki());
+    }
+
+    #[Test]
+    public function pustoy_spisok_popadaet_v_event_kak_main_branch(): void
+    {
+        $project = $this->sozdatProekt([]);
+
+        $sobytie = null;
+
+        foreach ($project->releaseEvents() as $event) {
+            if ($event instanceof ProjectWasAdded) {
+                $sobytie = $event;
+            }
+        }
+
+        self::assertNotNull($sobytie);
+        self::assertSame(['main'], $sobytie->zashishennieVetki);
     }
 
     /**

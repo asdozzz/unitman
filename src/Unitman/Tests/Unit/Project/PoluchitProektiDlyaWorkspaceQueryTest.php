@@ -153,6 +153,19 @@ final class PoluchitProektiDlyaWorkspaceQueryTest extends TestCase
         self::assertSame('p1', $result[0]->projectId);
     }
 
+    public function testOsnovnayaVetkaProektaZashishaetsyaPoUmolchaniyu(): void
+    {
+        $projects = ['p1' => $this->proekt('p1', 'r1')];
+        $repos = ['r1' => $this->repo('r1')];
+
+        $query = $this->query($projects, $repos, ['p1']);
+
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('opencode.workspace.branch_protected');
+
+        $query->handle(['p1'], self::ACCOUNT_ID, 'main');
+    }
+
     /**
      * @param string[] $zashishennieVetki
      */

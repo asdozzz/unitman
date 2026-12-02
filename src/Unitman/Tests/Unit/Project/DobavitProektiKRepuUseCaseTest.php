@@ -133,11 +133,13 @@ final class DobavitProektiKRepuUseCaseTest extends TestCase
         self::assertSame('group_api', $api->getName());
         self::assertSame('main', $api->getMainBranchName());
         self::assertSame(2048, $api->poluchitMemoryLimit());
+        self::assertSame(['main'], $api->poluchitZashishennieVetki());
 
         $web = $projectRepository->saved[1];
         self::assertSame('group/web', $web->getCode());
         self::assertSame('Web_Service', $web->getName());
         self::assertSame('master', $web->getMainBranchName());
         self::assertSame(2048, $web->poluchitMemoryLimit());
+        self::assertSame(['master'], $web->poluchitZashishennieVetki());
     }
 }

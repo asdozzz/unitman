@@ -10,6 +10,7 @@ use App\Unitman\Business\Port\Project\UmeetPoluchatTokenDlyaProekta;
 use App\Unitman\Business\Port\Project\UmeetSozdavatVetkuProekta;
 use App\Unitman\Business\Port\Repo\RepoRepository;
 use App\Unitman\Business\Port\UnitmanSecurityService;
+use App\Unitman\Business\Utils\PravilaImeniVetki;
 
 /**
  * Создание ветки проекта в хранилище от указанной базовой ветки.
@@ -19,8 +20,6 @@ use App\Unitman\Business\Port\UnitmanSecurityService;
  */
 final class SozdatVetkuProektaUseCase
 {
-    private const MAX_BRANCH_LENGTH = 255;
-
     public function __construct(
         private readonly ProjectRepository $projectRepository,
         private readonly RepoRepository $repoRepository,
@@ -40,7 +39,7 @@ final class SozdatVetkuProektaUseCase
             throw new \DomainException('project.id_is_empty');
         }
 
-        if (!$this->etoKorrektnayaVetka($nazvanie) || !$this->etoKorrektnayaVetka($otVetki)) {
+        if (!PravilaImeniVetki::isValid($nazvanie) || !PravilaImeniVetki::isValid($otVetki)) {
             throw new \DomainException('project.branch_invalid');
         }
 
@@ -81,52 +80,6 @@ final class SozdatVetkuProektaUseCase
 
             throw new \DomainException($key, 0, $exception);
         }
-    }
-
-    /**
-     * Правила соответствуют ограничениям git на имена ref.
-     */
-    private function etoKorrektnayaVetka(string $name): bool
-    {
-        if ($name === '' || strlen($name) > self::MAX_BRANCH_LENGTH) {
-            return false;
-        }
-
-        if (preg_match('/\s/u', $name) === 1) {
-            return false;
-        }
-
-        if (preg_match('/[\x00-\x1F\x7F]/', $name) === 1) {
-            return false;
-        }
-
-        if (str_contains($name, '..') || str_contains($name, '//') || str_contains($name, '@{')) {
-            return false;
-        }
-
-        if (strpbrk($name, '~^:?*[\\') !== false) {
-            return false;
-        }
-
-        if (str_starts_with($name, '/') || str_ends_with($name, '/')) {
-            return false;
-        }
-
-        if (str_starts_with($name, '.') || str_ends_with($name, '.')) {
-            return false;
-        }
-
-        if (str_ends_with($name, '.lock')) {
-            return false;
-        }
-
-        foreach (explode('/', $name) as $segment) {
-            if ($segment === '' || $segment === '@' || str_starts_with($segment, '.') || str_ends_with($segment, '.lock')) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private function perevodOshibkiHranilisha(\Throwable $exception): \Throwable

@@ -5,7 +5,8 @@ namespace App\Unitman\Business\Command\Project;
 final class AddProject
 {
     /**
-     * @param string[] $zashishennieVetki
+     * @param string[] $zashishennieVetki маски защищённых веток; пустой список
+     *                                     означает, что защищается `$mainBranch`
      */
     public function __construct(
         public readonly string $repoId,

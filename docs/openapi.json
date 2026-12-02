@@ -8366,6 +8366,99 @@
                 ]
             }
         },
+        "/api/project/addMany": {
+            "post": {
+                "tags": [
+                    "Project"
+                ],
+                "summary": "Массово добавить проекты из выбранных проектов хранилища",
+                "operationId": "post_app_unitman_infra_project_addmany",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DobavitProektiKRepu"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Результат массового создания проектов",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "status",
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "success"
+                                            ],
+                                            "example": "success"
+                                        },
+                                        "data": {
+                                            "required": [
+                                                "created",
+                                                "skipped"
+                                            ],
+                                            "properties": {
+                                                "created": {
+                                                    "description": "Идентификаторы созданных проектов",
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "format": "uuid"
+                                                    }
+                                                },
+                                                "skipped": {
+                                                    "description": "Пропущенные проекты и причины",
+                                                    "type": "array",
+                                                    "items": {
+                                                        "required": [
+                                                            "code",
+                                                            "reason"
+                                                        ],
+                                                        "properties": {
+                                                            "code": {
+                                                                "type": "string"
+                                                            },
+                                                            "reason": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "type": "object"
+                                                    }
+                                                }
+                                            },
+                                            "type": "object"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Не авторизован"
+                    },
+                    "403": {
+                        "description": "Доступ только для администратора"
+                    },
+                    "500": {
+                        "description": "Ошибка обработки (FailEnvelope либо ErrorEnvelope)"
+                    }
+                },
+                "x-ai-enabled": true,
+                "x-ai-roles": [],
+                "x-ai-confirm": true,
+                "x-ai-deps": []
+            }
+        },
         "/api/project/ustanovitZashishennieVetki": {
             "post": {
                 "tags": [
@@ -10395,7 +10488,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Пустой ответ: репозиторий добавлен",
+                        "description": "Идентификатор созданного репозитория",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -10412,8 +10505,14 @@
                                             "example": "success"
                                         },
                                         "data": {
-                                            "description": "Пустой ответ: репозиторий добавлен",
-                                            "type": "null"
+                                            "description": "Идентификатор созданного репозитория",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "string",
+                                                    "format": "uuid"
+                                                }
+                                            },
+                                            "type": "object"
                                         }
                                     },
                                     "type": "object"
@@ -10502,6 +10601,7 @@
                     "Repo"
                 ],
                 "summary": "Список проектов репозитория",
+                "description": "Проекты сохранённого репозитория (`id`) либо предварительный просмотр по `repoType + repoUrl + token` до сохранения репозитория.",
                 "operationId": "post_app_unitman_infra_repo_projectlist",
                 "requestBody": {
                     "required": true,
@@ -10547,14 +10647,13 @@
                     "401": {
                         "description": "Не авторизован"
                     },
+                    "403": {
+                        "description": "Доступ только для администратора"
+                    },
                     "500": {
                         "description": "Ошибка обработки (FailEnvelope либо ErrorEnvelope)"
                     }
-                },
-                "x-ai-enabled": true,
-                "x-ai-roles": [],
-                "x-ai-confirm": false,
-                "x-ai-deps": []
+                }
             }
         },
         "/api/repo/activeList": {
@@ -14153,11 +14252,11 @@
                         ]
                     },
                     "errorMessage": {
+                        "description": "Настоящий текст ошибки от раннера (без секретов)",
                         "type": [
                             "string",
                             "null"
-                        ],
-                        "description": "Настоящий текст ошибки от раннера (без секретов)"
+                        ]
                     },
                     "projects": {
                         "type": "array",
@@ -14267,11 +14366,11 @@
                         ]
                     },
                     "errorMessage": {
+                        "description": "Настоящий текст ошибки от раннера (без секретов)",
                         "type": [
                             "string",
                             "null"
-                        ],
-                        "description": "Настоящий текст ошибки от раннера (без секретов)"
+                        ]
                     },
                     "projects": {
                         "type": "array",
@@ -16137,7 +16236,7 @@
                 ],
                 "properties": {
                     "ssylka": {
-                        "description": "Полный URL редактора либо подписанный токен режима",
+                        "description": "Полный URL редактора с подписанным токеном режима (всегда абсолютный)",
                         "type": "string"
                     },
                     "redaktorMode": {
@@ -17517,6 +17616,13 @@
                     },
                     "name": {
                         "type": "string"
+                    },
+                    "defaultBranch": {
+                        "description": "Ветка по умолчанию из провайдера; null, если провайдер её не вернул.",
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 },
                 "type": "object"
@@ -18962,6 +19068,13 @@
                     "offset": {
                         "type": "integer",
                         "default": 0
+                    },
+                    "repoId": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -19036,6 +19149,59 @@
                 },
                 "type": "object"
             },
+            "DobavlyaemiyProektHranilisha": {
+                "required": [
+                    "code"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null
+                    },
+                    "mainBranch": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null
+                    }
+                },
+                "type": "object"
+            },
+            "DobavitProektiKRepu": {
+                "required": [
+                    "repoId"
+                ],
+                "properties": {
+                    "repoId": {
+                        "type": "string"
+                    },
+                    "projects": {
+                        "default": [],
+                        "oneOf": [
+                            {
+                                "type": "array",
+                                "items": {
+                                    "$ref": "#/components/schemas/DobavlyaemiyProektHranilisha"
+                                }
+                            },
+                            {
+                                "type": "object",
+                                "additionalProperties": {
+                                    "$ref": "#/components/schemas/DobavlyaemiyProektHranilisha"
+                                }
+                            }
+                        ]
+                    }
+                },
+                "type": "object"
+            },
             "UstanovitZashishennieVetkiProekta": {
                 "required": [
                     "id"
@@ -19079,6 +19245,13 @@
                     },
                     "memoryLimit": {
                         "type": "integer"
+                    },
+                    "mainBranch": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null
                     }
                 },
                 "type": "object"
@@ -19461,18 +19634,41 @@
                 "type": "object"
             },
             "PoluchitSpisokProektovRepi": {
-                "required": [
-                    "id"
-                ],
                 "properties": {
                     "id": {
-                        "type": "string"
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null
                     },
                     "query": {
                         "type": [
                             "string",
                             "null"
-                        ]
+                        ],
+                        "default": null
+                    },
+                    "repoType": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null
+                    },
+                    "repoUrl": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null
+                    },
+                    "token": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null
                     }
                 },
                 "type": "object"

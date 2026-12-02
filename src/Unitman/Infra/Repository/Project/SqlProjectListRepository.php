@@ -111,6 +111,10 @@ final class SqlProjectListRepository implements CanFindProjectDouble, CanGetProj
         $project->name = $fact->newName;
         $project->memoryLimit = $fact->memoryLimit;
 
+        if ($fact->mainBranch !== null) {
+            $project->mainBranch = $fact->mainBranch;
+        }
+
         $this->update($project);
     }
 

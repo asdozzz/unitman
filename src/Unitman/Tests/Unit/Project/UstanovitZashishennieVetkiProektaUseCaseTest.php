@@ -70,7 +70,9 @@ final class UstanovitZashishennieVetkiProektaUseCaseTest extends TestCase
             self::assertSame('project.zashishennie_vetki.dublikat', $exception->getMessage());
         }
 
-        self::assertSame([], $repository->getById(self::PROJECT_ID)->poluchitZashishennieVetki());
+        // Неудачная установка не меняет состояние: остаётся автозащита mainBranch,
+        // проставленная при создании проекта.
+        self::assertSame(['main'], $repository->getById(self::PROJECT_ID)->poluchitZashishennieVetki());
     }
 
     private function repository(): InMemoryProjectRepository

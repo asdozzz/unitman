@@ -41,6 +41,7 @@ use App\Unitman\Business\Model\Project\ProjectVariableType;
 use App\Unitman\Business\Model\Runner\JobId;
 use App\Unitman\Business\Model\Unit\Runner\RunnerJob;
 use App\Unitman\Business\Model\Unit\Runner\RunnerJobType;
+use App\Unitman\Business\Utils\PravilaImeniVetki;
 use DomainException;
 use EventSauce\EventSourcing\AggregateRoot;
 use EventSauce\EventSourcing\AggregateRootBehaviour;
@@ -105,10 +106,32 @@ final class Project implements AggregateRoot
         $project = new self($projectId);
         ProjectName::validate($command->projectName);
         ProjectContainerSettings::validateMemory($command->memoryLimit);
-        self::validateZashishennieVetki($command->zashishennieVetki);
-        $project->recordThat(new ProjectWasAdded($id, $command->repoId, $command->projectCode, $command->projectName, $command->mainBranch, memoryLimit: $command->memoryLimit, zashishennieVetki: $command->zashishennieVetki));
+        $zashishennieVetki = self::effektivnieZashishennieVetki($command);
+        self::validateZashishennieVetki($zashishennieVetki);
+        $project->recordThat(new ProjectWasAdded($id, $command->repoId, $command->projectCode, $command->projectName, $command->mainBranch, memoryLimit: $command->memoryLimit, zashishennieVetki: $zashishennieVetki));
         $project->recordThat(new UserAddedToProject($id, $userId, ProjectUserRole::ADMIN->name));
         return $project;
+    }
+
+    /**
+     * Возвращает защищённые ветки для нового проекта.
+     *
+     * Если администратор явно не указал защищённые ветки, защищается основная
+     * ветка проекта: юниты на ней нельзя редактировать. Пустое имя основной
+     * ветки защиту не добавляет, чтобы не ронять валидацию
+     * `project.zashishennie_vetki.pusta_stroka`.
+     *
+     * @return string[]
+     */
+    private static function effektivnieZashishennieVetki(AddProject $command): array
+    {
+        if ($command->zashishennieVetki !== []) {
+            return $command->zashishennieVetki;
+        }
+
+        $mainBranch = trim($command->mainBranch);
+
+        return $mainBranch === '' ? [] : [$mainBranch];
     }
 
     private function applyProjectWasAdded(ProjectWasAdded $fact): void
@@ -318,13 +341,29 @@ final class Project implements AggregateRoot
         }*/
         ProjectName::validate($command->newProjectName);
         ProjectContainerSettings::validateMemory($command->memoryLimit);
-        $this->recordThat(new ProjectDataWasChanged($this->getId(), $command->newProjectName, $command->memoryLimit));
+
+        $mainBranch = $command->mainBranch === null ? null : trim($command->mainBranch);
+
+        if ($mainBranch !== null && !PravilaImeniVetki::isValid($mainBranch)) {
+            throw new DomainException('project.branch_invalid');
+        }
+
+        $this->recordThat(new ProjectDataWasChanged(
+            $this->getId(),
+            $command->newProjectName,
+            $command->memoryLimit,
+            $mainBranch
+        ));
     }
 
     private function applyProjectDataWasChanged(ProjectDataWasChanged $fact): void
     {
         $this->name = new ProjectName($fact->newName);
         $this->projectContainerSettings = new ProjectContainerSettings($fact->memoryLimit);
+
+        if ($fact->mainBranch !== null) {
+            $this->mainBranch = $fact->mainBranch;
+        }
     }
 
     public function postavitVOcheredNaUdanlenie(string $jobId): void

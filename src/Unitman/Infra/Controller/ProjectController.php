@@ -318,6 +318,7 @@ final class ProjectController extends AbstractController
                         new OA\Property(property: 'status', type: 'string', enum: ['success'], example: 'success'),
                         new OA\Property(
                             property: 'data',
+                            required: ['created', 'skipped'],
                             properties: [
                                 new OA\Property(
                                     property: 'created',
