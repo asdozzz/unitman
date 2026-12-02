@@ -28,7 +28,7 @@ final class AddRepoUseCase
     {
     }
 
-    function handle(AddRepo $command): void
+    function handle(AddRepo $command): string
     {
         if (!$this->securityService->isAdmin()) {
             throw new AccessDeniedHttpException('security.access_denied');
@@ -55,5 +55,7 @@ final class AddRepoUseCase
 
         $repo = Repo::addRepo($repoId, $command->repoType, $command->repoName, $url, $tokenCipher, $tokenHint);
         $this->repoRepository->save($repo);
+
+        return $repoId;
     }
 }

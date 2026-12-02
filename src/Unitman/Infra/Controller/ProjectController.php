@@ -7,6 +7,7 @@ use App\Unitman\Business\Command\Project\AddProject;
 use App\Unitman\Business\Command\Project\AddUserToProject;
 use App\Unitman\Business\Command\Project\DisableProject;
 use App\Unitman\Business\Command\Project\DobavitPeremenuyuVProekt;
+use App\Unitman\Business\Command\Project\DobavitProektiKRepu;
 use App\Unitman\Business\Command\Project\DobavitSobitieIzHranilisha;
 use App\Unitman\Business\Command\Project\EnableProject;
 use App\Unitman\Business\Command\Project\ForceRemoveProject;
@@ -30,6 +31,7 @@ use App\Unitman\Business\Command\Project\UstanovitZashishennieVetkiProekta;
 use App\Unitman\Business\UseCase\Project\AddProjectUseCase;
 use App\Unitman\Business\UseCase\Project\AddUserToProjectUseCase;
 use App\Unitman\Business\UseCase\Project\DisableProjectUseCase;
+use App\Unitman\Business\UseCase\Project\DobavitProektiKRepuUseCase;
 use App\Unitman\Business\UseCase\Project\DobavitSobitieIzHranilishaUseCase;
 use App\Unitman\Business\UseCase\Project\EnableProjectUseCase;
 use App\Unitman\Business\UseCase\Project\ForceRemoveProjectUseCase;
@@ -296,6 +298,75 @@ final class ProjectController extends AbstractController
         // NachatSborkuUnitaActivity при сборке юнита.
         $useCase->handle($command);
         return $this->json(\App\Utils\Model\Reponse\Response::successStub());
+    }
+
+    #[OA\Post(
+        path: '/api/project/addMany',
+        summary: 'Массово добавить проекты из выбранных проектов хранилища',
+        tags: ['Project'],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(ref: '#/components/schemas/DobavitProektiKRepu')
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Результат массового создания проектов',
+                content: new OA\JsonContent(
+                    required: ['status', 'data'],
+                    properties: [
+                        new OA\Property(property: 'status', type: 'string', enum: ['success'], example: 'success'),
+                        new OA\Property(
+                            property: 'data',
+                            properties: [
+                                new OA\Property(
+                                    property: 'created',
+                                    description: 'Идентификаторы созданных проектов',
+                                    type: 'array',
+                                    items: new OA\Items(type: 'string', format: 'uuid')
+                                ),
+                                new OA\Property(
+                                    property: 'skipped',
+                                    description: 'Пропущенные проекты и причины',
+                                    type: 'array',
+                                    items: new OA\Items(
+                                        required: ['code', 'reason'],
+                                        properties: [
+                                            new OA\Property(property: 'code', type: 'string'),
+                                            new OA\Property(property: 'reason', type: 'string'),
+                                        ],
+                                        type: 'object'
+                                    )
+                                ),
+                            ],
+                            type: 'object'
+                        ),
+                    ],
+                    type: 'object'
+                )
+            ),
+            new OA\Response(response: 401, description: 'Не авторизован'),
+            new OA\Response(response: 403, description: 'Доступ только для администратора'),
+            new OA\Response(response: 500, description: 'Ошибка обработки (FailEnvelope либо ErrorEnvelope)'),
+        ]
+    )]
+    #[Route('/addMany', methods: ['POST'])]
+    public function addMany(
+        #[MapRequestPayload] DobavitProektiKRepu $command,
+        DobavitProektiKRepuUseCase $useCase,
+    ): Response {
+        $result = $useCase->handle($command);
+
+        return $this->json(\App\Utils\Model\Reponse\Response::success([
+            'created' => $result->created,
+            'skipped' => array_map(
+                static fn(\App\Unitman\Business\ReadModel\PropuzhenniyProekt $item): array => [
+                    'code' => $item->code,
+                    'reason' => $item->reason,
+                ],
+                $result->skipped,
+            ),
+        ]));
     }
 
     #[OA\Post(

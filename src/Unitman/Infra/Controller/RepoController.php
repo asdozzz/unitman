@@ -38,12 +38,19 @@ final class RepoController extends AbstractController
         responses: [
             new OA\Response(
                 response: 200,
-                description: 'Пустой ответ: репозиторий добавлен',
+                description: 'Идентификатор созданного репозитория',
                 content: new OA\JsonContent(
                     required: ['status', 'data'],
                     properties: [
                         new OA\Property(property: 'status', type: 'string', enum: ['success'], example: 'success'),
-                        new OA\Property(property: 'data', type: 'null', description: 'Пустой ответ: репозиторий добавлен'),
+                        new OA\Property(
+                            property: 'data',
+                            description: 'Идентификатор созданного репозитория',
+                            properties: [
+                                new OA\Property(property: 'id', type: 'string', format: 'uuid'),
+                            ],
+                            type: 'object'
+                        ),
                     ],
                     type: 'object'
                 )
@@ -55,8 +62,8 @@ final class RepoController extends AbstractController
     #[Route('/add', methods: ['POST'])]
     public function add(#[MapRequestPayload] AddRepo $command, AddRepoUseCase $useCase): Response
     {
-        $useCase->handle($command);
-        return $this->json(\App\Utils\Model\Reponse\Response::successStub());
+        $repoId = $useCase->handle($command);
+        return $this->json(\App\Utils\Model\Reponse\Response::success(['id' => $repoId]));
     }
 
     #[OA\Post(
@@ -106,6 +113,7 @@ final class RepoController extends AbstractController
     #[OA\Post(
         path: '/api/repo/projectList',
         summary: 'Список проектов репозитория',
+        description: 'Проекты сохранённого репозитория (`id`) либо предварительный просмотр по `repoType + repoUrl + token` до сохранения репозитория.',
         tags: ['Repo'],
         requestBody: new OA\RequestBody(
             required: true,
@@ -130,6 +138,7 @@ final class RepoController extends AbstractController
                 )
             ),
             new OA\Response(response: 401, description: 'Не авторизован'),
+            new OA\Response(response: 403, description: 'Доступ только для администратора'),
             new OA\Response(response: 500, description: 'Ошибка обработки (FailEnvelope либо ErrorEnvelope)'),
         ]
     )]

@@ -221,6 +221,13 @@ final class GitlabAdapter implements \App\Unitman\Infra\Adapter\StorageApiAdapte
 
         $all = (new ResultPager($client))->fetchAll($client->projects(), 'all', $parameters);
 
-        return array_map(fn(array $item) => new ProektHranilisha($item['path_with_namespace'] ?? "", $item['name_with_namespace'] ?? ""), $all);
+        return array_map(
+            fn(array $item) => new ProektHranilisha(
+                $item['path_with_namespace'] ?? "",
+                $item['name_with_namespace'] ?? "",
+                isset($item['default_branch']) ? (string)$item['default_branch'] : null,
+            ),
+            $all
+        );
     }
 }

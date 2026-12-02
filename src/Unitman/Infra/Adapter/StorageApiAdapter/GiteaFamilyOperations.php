@@ -238,14 +238,17 @@ trait GiteaFamilyOperations
                 continue;
             }
 
-            $result[] = new ProektHranilisha($fullName, $fullName);
+            $result[] = new ProektHranilisha(
+                $fullName,
+                $fullName,
+                isset($item['default_branch']) ? (string)$item['default_branch'] : null,
+            );
         }
 
         return $result;
     }
 
     /**
-     * @param array<string, scalar|null> $query
      * @param array<string, mixed>|null $json
      */
     private function zapros(

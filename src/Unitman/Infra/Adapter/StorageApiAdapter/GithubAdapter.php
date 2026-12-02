@@ -230,6 +230,13 @@ final class GithubAdapter implements \App\Unitman\Infra\Adapter\StorageApiAdapte
     public function poluchitProektiHranilisha(Repo $repo, ?string $query): array
     {
         $client = $this->githubClientFactory->makeClient($repo);
-        return array_map(fn(array $item) => new ProektHranilisha($item['full_name'] ?? "", $item['name'] ?? ""),$client->currentUser()->repositories());
+        return array_map(
+            fn(array $item) => new ProektHranilisha(
+                $item['full_name'] ?? "",
+                $item['name'] ?? "",
+                isset($item['default_branch']) ? (string)$item['default_branch'] : null,
+            ),
+            $client->currentUser()->repositories()
+        );
     }
 }

@@ -260,7 +260,13 @@ final class GitflicAdapter implements \App\Unitman\Infra\Adapter\StorageApiAdapt
             }
 
             $name = (string)($project['title'] ?? ($project['name'] ?? $code));
-            $result[] = new ProektHranilisha($code, $name);
+            $defaultBranch = $project['defaultBranch'] ?? ($project['default_branch'] ?? null);
+
+            $result[] = new ProektHranilisha(
+                $code,
+                $name,
+                is_string($defaultBranch) && $defaultBranch !== '' ? $defaultBranch : null,
+            );
         }
 
         return $result;

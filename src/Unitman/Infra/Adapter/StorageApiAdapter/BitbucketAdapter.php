@@ -260,7 +260,13 @@ final class BitbucketAdapter implements \App\Unitman\Infra\Adapter\StorageApiAda
                     continue;
                 }
 
-                $result[] = new ProektHranilisha($fullName, $fullName);
+                $mainBranch = $item['mainbranch']['name'] ?? null;
+
+                $result[] = new ProektHranilisha(
+                    $fullName,
+                    $fullName,
+                    is_string($mainBranch) && $mainBranch !== '' ? $mainBranch : null,
+                );
             }
         }
 

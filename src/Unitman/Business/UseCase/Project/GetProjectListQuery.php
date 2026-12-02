@@ -23,6 +23,10 @@ final class GetProjectListQuery
             throw new AccessDeniedHttpException('security.access_denied');
         }
 
+        if ($query->repoId !== null && $query->repoId !== '') {
+            return $this->repoList->getListByRepoId($query->repoId);
+        }
+
         return $this->repoList->getList($query);
     }
 }

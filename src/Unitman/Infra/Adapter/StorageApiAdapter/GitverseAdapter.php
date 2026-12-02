@@ -308,7 +308,11 @@ final class GitverseAdapter implements \App\Unitman\Infra\Adapter\StorageApiAdap
                 continue;
             }
 
-            $result[] = new ProektHranilisha($fullName, $fullName);
+            $result[] = new ProektHranilisha(
+                $fullName,
+                $fullName,
+                isset($item['default_branch']) ? (string)$item['default_branch'] : null,
+            );
         }
 
         return $result;
